@@ -1,0 +1,73 @@
+import type { Card, Grade } from "./types";
+
+export type { Grade };
+
+const MIN_EASE = 1.3;
+
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return localDay(new Date(y, m - 1, d + n));
+}
+
+export function localDay(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Simplified SM-2. "Again" brings the card back the same day. */
+export function schedule(card: Card, grade: Grade, today: string): Card {
+  if (grade === "again") {
+    return {
+      ...card,
+      reps: 0,
+      lapses: card.lapses + 1,
+      intervalDays: 0,
+      ease: Math.max(MIN_EASE, card.ease - 0.2),
+      due: today,
+    };
+  }
+  const easeDelta = grade === "hard" ? -0.15 : grade === "easy" ? 0.15 : 0;
+  const ease = Math.max(MIN_EASE, card.ease + easeDelta);
+  let intervalDays: number;
+  if (card.reps === 0) intervalDays = grade === "easy" ? 3 : 1;
+  else if (card.reps === 1) intervalDays = grade === "hard" ? 3 : grade === "easy" ? 8 : 6;
+  else {
+    const factor = grade === "hard" ? 1.2 : grade === "easy" ? ease * 1.3 : ease;
+    intervalDays = Math.max(card.intervalDays + 1, Math.round(card.intervalDays * factor));
+  }
+  return { ...card, reps: card.reps + 1, ease, intervalDays, due: addDays(today, intervalDays) };
+}
+
+/** Remembers how you rated the card. Unlike schedule(), this also runs during extra practice. */
+export function recordGrade(card: Card, grade: Grade, today: string): Card {
+  const counts = card.gradeCounts ?? {};
+  return { ...card, lastGrade: grade, lastPracticed: today, gradeCounts: { ...counts, [grade]: (counts[grade] ?? 0) + 1 } };
+}
+
+export type Mastery = Grade | "new";
+export const MASTERY_ORDER: Mastery[] = ["easy", "good", "hard", "again", "new"];
+
+export const masteryOf = (card: Card): Mastery => card.lastGrade ?? "new";
+
+/** Cards you last rated Again or Hard. */
+export const isStruggling = (card: Card) => card.lastGrade === "again" || card.lastGrade === "hard";
+
+export function masteryCounts(cards: Card[]): Record<Mastery, number> {
+  const out: Record<Mastery, number> = { easy: 0, good: 0, hard: 0, again: 0, new: 0 };
+  for (const c of cards) out[masteryOf(c)]++;
+  return out;
+}
+
+export function isDue(card: Card, today: string): boolean {
+  return card.due <= today;
+}
+
+export function intervalLabel(card: Card, grade: Grade, today: string): string {
+  const days = schedule(card, grade, today).intervalDays;
+  if (days === 0) return "today";
+  if (days === 1) return "1 day";
+  if (days < 30) return `${days} days`;
+  return `${Math.round(days / 30)} mo`;
+}

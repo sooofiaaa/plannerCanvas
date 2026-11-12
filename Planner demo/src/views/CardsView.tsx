@@ -1,0 +1,283 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  intervalLabel, isDue, isStruggling, MASTERY_ORDER, masteryCounts, masteryOf, recordGrade, schedule,
+  type Grade, type Mastery,
+} from "../../shared/srs";
+import type { Card } from "../../shared/types";
+import { fmtDay, today } from "../lib/dates";
+import { createCard, useStore } from "../store";
+import { Critter } from "../ui/Pixel";
+import { MathText } from "../ui/MathText";
+import { Btn, CourseSelect, CourseTag, Empty, Field, Meter, Win } from "../ui/kit";
+import { CardField } from "./CardField";
+import { CardsFromFile } from "./CardsFromFile";
+
+const MASTERY_LABEL: Record<Mastery, string> = { easy: "Easy", good: "Good", hard: "Hard", again: "Again", new: "Not practised" };
+
+/** How you rated each card the last time you practised it. */
+export function MasteryBar({ cards }: { cards: Card[] }) {
+  const counts = masteryCounts(cards);
+  const parts = MASTERY_ORDER.filter((m) => counts[m] > 0);
+  const summary = parts.map((m) => `${counts[m]} ${MASTERY_LABEL[m].toLowerCase()}`).join(" · ");
+  if (cards.length === 0) return null;
+  return (
+    <div className="mastery-wrap">
+      <div className="mastery" role="img" aria-label={`Last ratings: ${summary}`}>
+        {parts.map((m) => <i key={m} className={`m-${m}`} style={{ flexGrow: counts[m] }} />)}
+      </div>
+      <div className="small muted">{summary}</div>
+    </div>
+  );
+}
+
+const GradeChip = ({ card }: { card: Card }) => {
+  const m = masteryOf(card);
+  return <span className={`chip m-${m}`} title={card.lastPracticed ? `Last practised ${fmtDay(card.lastPracticed)}` : undefined}>{MASTERY_LABEL[m]}</span>;
+};
+
+export function AddCardForm({ fixedCourse }: { fixedCourse?: string }) {
+  const courses = useStore((s) => s.ws.courses);
+  const [front, setFront] = useState("");
+  const [back, setBack] = useState("");
+  const [courseState, setCourse] = useState("");
+  const courseId = fixedCourse ?? (courseState || courses[0]?.id || "");
+  if (courses.length === 0) return null;
+  return (
+    <form className="form-grid" onSubmit={(e) => {
+      e.preventDefault();
+      if (!front.trim() || !back.trim()) return;
+      createCard({ courseId, front: front.trim(), back: back.trim() }, today());
+      setFront(""); setBack("");
+    }}>
+      <CardField label="Question" value={front} onChange={setFront} />
+      <CardField label="Answer" value={back} onChange={setBack} />
+      {!fixedCourse && <Field label="Course"><CourseSelect value={courseId} onChange={setCourse} /></Field>}
+      <Btn type="submit" icon="plus" variant="primary" disabled={!front.trim() || !back.trim()}>Add card</Btn>
+    </form>
+  );
+}
+
+export function CardList({ cards, showCourse }: { cards: Card[]; showCourse?: boolean }) {
+  const ws = useStore((s) => s.ws);
+  const update = useStore((s) => s.update);
+  const [hardOnly, setHardOnly] = useState(false);
+  if (cards.length === 0) return <Empty><strong>No cards yet</strong>Add one above, or select text in a note and press "Make card".</Empty>;
+  const hardCount = cards.filter(isStruggling).length;
+  const shown = hardOnly ? cards.filter(isStruggling) : cards;
+  return (
+    <div className="stack">
+      {hardCount > 0 && (
+        <label className="row small">
+          <input type="checkbox" className="pix-check" checked={hardOnly} onChange={(e) => setHardOnly(e.target.checked)} />
+          <span>Only show cards you found hard ({hardCount})</span>
+        </label>
+      )}
+      <ul>
+        {shown.map((c) => (
+          <li key={c.id} className="card-row">
+            <div><strong><MathText text={c.front} /></strong></div>
+            <div className="muted"><MathText text={c.back} /></div>
+            <div className="row">
+              {showCourse && <CourseTag course={ws.courses.find((x) => x.id === c.courseId)} />}
+              <GradeChip card={c} />
+              <span className="chip">{isDue(c, today()) ? "Due now" : `Due ${fmtDay(c.due)}`}</span>
+            </div>
+            <button className="mini" aria-label={`Delete card ${c.front}`} onClick={() => update((d) => { d.cards = d.cards.filter((x) => x.id !== c.id); })}>×</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function CardsView() {
+  const ws = useStore((s) => s.ws);
+  const now = today();
+  const totalDue = ws.cards.filter((c) => isDue(c, now)).length;
+  const [fromFile, setFromFile] = useState(false);
+  return (
+    <>
+      <Win title="Flashcard decks" icon="cards" color="lilac">
+        <div className="stack">
+          <div className="row between">
+            <span>{totalDue === 0 ? "Nothing to review today." : <><strong>{totalDue} card{totalDue === 1 ? "" : "s"}</strong> ready across your courses.</>}</span>
+            <span className="row">
+              {ws.courses.length > 0 && <Btn icon="upload" onClick={() => setFromFile(true)}>Make cards from a file</Btn>}
+              {totalDue > 0
+                ? <a className="btn btn-primary" href="#/practice/all">Practice all</a>
+                : ws.cards.length > 0 && <a className="btn" href="#/practice/all/extra">Practice anyway</a>}
+            </span>
+          </div>
+          {ws.courses.map((course) => {
+            const cards = ws.cards.filter((c) => c.courseId === course.id);
+            const due = cards.filter((c) => isDue(c, now)).length;
+            const hard = cards.filter(isStruggling).length;
+            return (
+              <div className="deck" data-color={course.color} key={course.id}>
+                <Critter kind={course.critter} size={36} />
+                <div className="stack" style={{ gap: 4 }}>
+                  <div><strong>{course.name}</strong><div className="small muted">{cards.length} card{cards.length === 1 ? "" : "s"}, {due} due</div></div>
+                  <MasteryBar cards={cards} />
+                </div>
+                <div className="deck-done">
+                  {cards.length === 0 && <span className="small muted">No cards yet</span>}
+                  {due > 0 && <a className="btn" href={`#/practice/${course.id}`}>Practice</a>}
+                  {hard > 0 && <a className="btn" href={`#/practice/${course.id}/hard`}>Hard ones ({hard})</a>}
+                  {cards.length > 0 && due === 0 && <a className="btn" href={`#/practice/${course.id}/extra`}>Practice anyway</a>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Win>
+      <Win title="Add a card" icon="plus" collapseId="addcard"><AddCardForm /></Win>
+      <Win title="All cards" icon="book" collapseId="allcards"><CardList cards={ws.cards} showCourse /></Win>
+      {fromFile && <CardsFromFile onClose={() => setFromFile(false)} />}
+    </>
+  );
+}
+
+const GRADES: { grade: Grade; label: string; primary?: boolean }[] = [
+  { grade: "again", label: "Again" }, { grade: "hard", label: "Hard" },
+  { grade: "good", label: "Good", primary: true }, { grade: "easy", label: "Easy" },
+];
+
+/** Extra practice shuffles, so a repeat run isn't the same order. */
+function shuffled<T>(list: T[]): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+export type PracticeMode = "due" | "extra" | "hard";
+
+/**
+ * "due" reviews due cards and schedules each one's next review.
+ * "extra" (every card) and "hard" (cards last rated Again or Hard) leave the schedule alone,
+ * so studying ahead of an exam doesn't push cards weeks into the future.
+ * Every mode remembers how you rated each card, which is what the progress bars show.
+ */
+export function PracticeView({ scope, mode }: { scope: string; mode: PracticeMode }) {
+  const cards = useStore((s) => s.ws.cards);
+  const courses = useStore((s) => s.ws.courses);
+  const update = useStore((s) => s.update);
+  const [day] = useState(today);
+  const inScope = cards.filter((c) => scope === "all" || c.courseId === scope);
+  const pickQueue = () => (
+    mode === "due" ? inScope.filter((c) => isDue(c, day))
+      : shuffled(mode === "hard" ? inScope.filter(isStruggling) : inScope)
+  ).map((c) => c.id);
+  // The queue is fixed when the session starts, so reviewing doesn't reshuffle it.
+  const [queue, setQueue] = useState<string[]>(pickQueue);
+  const [total, setTotal] = useState(queue.length);
+  const [extra, setExtra] = useState(mode !== "due");
+  const [finished, setFinished] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [tally, setTally] = useState<Record<Grade, number>>({ again: 0, hard: 0, good: 0, easy: 0 });
+  const [trouble, setTrouble] = useState<string[]>([]);
+
+  const card = cards.find((c) => c.id === queue[0]);
+  const course = courses.find((c) => c.id === card?.courseId);
+
+  const grade = useCallback((g: Grade) => {
+    if (!card) return;
+    update((d) => {
+      const i = d.cards.findIndex((c) => c.id === card.id);
+      if (i >= 0) d.cards[i] = recordGrade(extra ? d.cards[i] : schedule(d.cards[i], g, day), g, day);
+    });
+    setTally((t) => ({ ...t, [g]: t[g] + 1 }));
+    if (g === "again" || g === "hard") setTrouble((list) => (list.includes(card.id) ? list : [...list, card.id]));
+    setFlipped(false);
+    setQueue((q) => (g === "again" ? [...q.slice(1), q[0]] : q.slice(1)));
+    if (g !== "again") setFinished((n) => n + 1);
+  }, [card, update, day, extra]);
+
+  /** Starts a fresh round. Rounds after the first never reschedule, since the cards were just reviewed. */
+  function startRound(ids: string[]) {
+    setQueue(shuffled(ids));
+    setTotal(ids.length);
+    setExtra(true);
+    setFinished(0);
+    setFlipped(false);
+    setTally({ again: 0, hard: 0, good: 0, easy: 0 });
+    setTrouble([]);
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && /BUTTON|A/.test(e.target.tagName) && e.key === " ") return;
+      if (e.key === " " && !flipped) { e.preventDefault(); setFlipped(true); }
+      else if (flipped && ["1", "2", "3", "4"].includes(e.key)) grade(GRADES[Number(e.key) - 1].grade);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [flipped, grade]);
+
+  if (!card) {
+    const troubleCards = trouble.map((id) => cards.find((c) => c.id === id)).filter((c): c is Card => !!c);
+    return (
+      <Win title="Practice" icon="cards" color="lilac">
+        <div className="boot" style={{ padding: 28 }}>
+          <Critter kind="bunny" size={96} full mood="happy" className="hop" />
+          <div>{total === 0
+            ? (inScope.length === 0 ? "There are no cards here yet." : mode === "hard" ? "No hard cards here right now. Nice work!" : "Nothing is due for review right now.")
+            : `All done! You went through ${total} card${total === 1 ? "" : "s"}.`}</div>
+          {total > 0 && (
+            <div className="session-summary">
+              <div className="row" style={{ justifyContent: "center" }} aria-label="Your ratings this round">
+                {GRADES.map((g) => <span key={g.grade} className={`chip m-${g.grade}`}>{g.label} {tally[g.grade]}</span>)}
+              </div>
+              {troubleCards.length > 0 ? (
+                <div className="trouble">
+                  <strong>These gave you trouble:</strong>
+                  <ul>{troubleCards.slice(0, 8).map((c) => <li key={c.id}><MathText text={c.front} /></li>)}</ul>
+                  {troubleCards.length > 8 && <div className="small muted">and {troubleCards.length - 8} more</div>}
+                </div>
+              ) : <p className="small muted">No trouble cards this round.</p>}
+              {extra && <p className="small muted">This round didn't change when cards come back for review.</p>}
+            </div>
+          )}
+          <div className="row" style={{ justifyContent: "center" }}>
+            <a className="btn" href="#/cards">Back to decks</a>
+            {troubleCards.length > 0 && <Btn variant="primary" onClick={() => startRound(troubleCards.map((c) => c.id))}>Practice these {troubleCards.length} again</Btn>}
+            {total > 0 && mode !== "due" && <Btn variant={troubleCards.length ? undefined : "primary"} onClick={() => startRound(pickQueue())}>Go again</Btn>}
+            {total === 0 && mode !== "extra" && inScope.length > 0 && <a className="btn btn-primary" href={`#/practice/${scope}/extra`}>Practice anyway</a>}
+          </div>
+        </div>
+      </Win>
+    );
+  }
+
+  return (
+    <Win title={mode === "hard" ? "Hard cards" : extra ? "Extra practice" : "Practice"} icon="cards" color={course?.color} onClose={() => { location.hash = "/cards"; }}>
+      <Meter value={finished} max={total} label="Cards finished" />
+      <div className="row between small muted" style={{ marginTop: 4 }}>
+        <span>{finished} of {total} done{extra ? " · your review schedule won't change" : ""}</span>
+        <span>{course?.name}</span>
+      </div>
+      <div className="flip-stage" data-color={course?.color}>
+        <div className="flash-wrap">
+          {course && <Critter kind={course.critter} size={48} mood={flipped ? "happy" : "normal"} className="flash-buddy" />}
+          <button className={`flash ${flipped ? "back" : ""}`} onClick={() => setFlipped(!flipped)} aria-label={flipped ? "Show question" : "Show answer"}>
+            <span className="flash-side">{flipped ? "Answer" : "Question"}</span>
+            <span aria-live="polite"><MathText text={flipped ? card.back : card.front} /></span>
+          </button>
+        </div>
+      </div>
+      {flipped ? (
+        <div className="grades">
+          {GRADES.map((g) => (
+            <Btn key={g.grade} variant={g.primary ? "primary" : undefined} onClick={() => grade(g.grade)}>
+              {g.label}<small>{extra ? (g.grade === "again" ? "repeat it" : "next card") : intervalLabel(card, g.grade, day)}</small>
+            </Btn>
+          ))}
+        </div>
+      ) : (
+        <p className="small muted" style={{ textAlign: "center", marginTop: 14 }}>Press space or click the card to flip it. Then use keys 1 to 4 to grade.</p>
+      )}
+    </Win>
+  );
+}

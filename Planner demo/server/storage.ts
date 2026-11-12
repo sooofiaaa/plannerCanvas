@@ -1,0 +1,52 @@
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const DATA_DIR = process.env.BURROW_DATA_DIR ?? path.resolve(".data");
+const WORKSPACE = path.join(DATA_DIR, "workspace.json");
+const SECRETS = path.join(DATA_DIR, "secrets.json");
+
+export interface Secrets {
+  canvas?: { domain: string; token: string; userName?: string };
+  anthropicKey?: string;
+  /** The TimeEdit subscription link. It works without a login, so it's kept with the other secrets. */
+  timeedit?: { url: string; host: string };
+}
+
+async function writeAtomic(file: string, data: string, mode: number) {
+  await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+  const tmp = `${file}.${process.pid}.tmp`;
+  await writeFile(tmp, data, { mode });
+  await rename(tmp, file);
+  await chmod(file, mode);
+}
+
+async function readJson<T>(file: string): Promise<T | null> {
+  try {
+    return JSON.parse(await readFile(file, "utf8")) as T;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+export const loadSecrets = async (): Promise<Secrets> => (await readJson<Secrets>(SECRETS)) ?? {};
+export const saveSecrets = (s: Secrets) => writeAtomic(SECRETS, JSON.stringify(s, null, 2), 0o600);
+
+export interface StoredWorkspace { rev: number; data: unknown }
+
+export const loadWorkspace = () => readJson<StoredWorkspace>(WORKSPACE);
+
+/** Saves only if the client edited the latest revision, so a stale tab can't overwrite newer work. */
+let queue: Promise<unknown> = Promise.resolve();
+export function saveWorkspace(rev: number, data: unknown): Promise<{ ok: boolean; rev: number }> {
+  const run = queue.then(async () => {
+    const current = await loadWorkspace();
+    const currentRev = current?.rev ?? 0;
+    if (rev !== currentRev) return { ok: false, rev: currentRev };
+    const next = currentRev + 1;
+    await writeAtomic(WORKSPACE, JSON.stringify({ rev: next, data }), 0o600);
+    return { ok: true, rev: next };
+  });
+  queue = run.catch(() => undefined);
+  return run;
+}
