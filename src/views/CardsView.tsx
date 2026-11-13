@@ -62,16 +62,43 @@ export function CardList({ cards, showCourse }: { cards: Card[]; showCourse?: bo
   const update = useStore((s) => s.update);
   const [hardOnly, setHardOnly] = useState(false);
   if (cards.length === 0) return <Empty><strong>No cards yet</strong>Add one above, or select text in a note and press "Make card".</Empty>;
-  const hardCount = cards.filter(isStruggling).length;
-  const shown = hardOnly ? cards.filter(isStruggling) : cards;
+  // The course filter only applies to the mixed list on the Flashcards page.
+  const hiddenCourses = new Set(showCourse ? ws.prefs.hiddenCardCourses ?? [] : []);
+  const visible = cards.filter((c) => !hiddenCourses.has(c.courseId));
+  const hardCount = visible.filter(isStruggling).length;
+  const shown = hardOnly ? visible.filter(isStruggling) : visible;
+  const decks = showCourse ? ws.courses.filter((course) => cards.some((c) => c.courseId === course.id)) : [];
+  const toggleCourse = (id: string) => update((d) => {
+    const ids = d.prefs.hiddenCardCourses ?? [];
+    d.prefs.hiddenCardCourses = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+  });
   return (
     <div className="stack">
+      {decks.length > 0 && (
+        <div className="card-filter" role="group" aria-label="Show cards from">
+          <span className="small">Show cards from:</span>
+          {decks.map((course) => (
+            <button
+              key={course.id} type="button" className="task-course" data-color={course.color}
+              aria-pressed={!hiddenCourses.has(course.id)} title={course.name} onClick={() => toggleCourse(course.id)}
+            >
+              <Critter kind={course.critter} size={16} />
+              <span>{course.code || course.name}</span>
+              <span className="muted">{cards.filter((c) => c.courseId === course.id).length}</span>
+            </button>
+          ))}
+          {hiddenCourses.size > 0 && (
+            <button type="button" className="linkish small" onClick={() => update((d) => { d.prefs.hiddenCardCourses = []; })}>Show all</button>
+          )}
+        </div>
+      )}
       {hardCount > 0 && (
         <label className="row small">
           <input type="checkbox" className="pix-check" checked={hardOnly} onChange={(e) => setHardOnly(e.target.checked)} />
           <span>Only show cards you found hard ({hardCount})</span>
         </label>
       )}
+      {shown.length === 0 && <p className="muted small">No cards to show. Pick a course above to see its cards.</p>}
       <ul>
         {shown.map((c) => (
           <li key={c.id} className="card-row">

@@ -142,7 +142,12 @@ export interface Workspace {
   pastCourses?: PastCourse[];
   /** Course ids the student hid on the Grades page. Hidden courses aren't averaged. */
   gradesHidden?: string[];
-  prefs: { wallpaper: Wallpaper; collapsed: Record<string, boolean> };
+  prefs: {
+    wallpaper: Wallpaper;
+    collapsed: Record<string, boolean>;
+    /** Courses whose cards are hidden in the All cards list. Absent in older workspaces. */
+    hiddenCardCourses?: string[];
+  };
   lastSyncAt?: string;
 }
 

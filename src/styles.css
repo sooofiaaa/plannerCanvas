@@ -580,3 +580,11 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
 .draft-front { font-weight: 700; }
 .draft-back { color: var(--ink-soft); font-size: 14px; margin-top: 2px; white-space: pre-wrap; }
 .draft-text .chip { margin-top: 4px; }
+
+/* Course filter in All cards */
+.card-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.card-filter .task-course { cursor: pointer; font: inherit; color: var(--ink); }
+.card-filter .task-course[aria-pressed="true"] { background-color: var(--c); box-shadow: inset 2px 2px 0 var(--c-strong); }
+.card-filter .task-course[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
+.card-filter .task-course .muted { font-size: 12px; }
+.linkish { background: none; border: 0; padding: 0 4px; color: var(--teal-deep); text-decoration: underline; cursor: pointer; font: inherit; }
