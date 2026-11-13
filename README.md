@@ -162,4 +162,4 @@ Burrow is currently a single-person app that runs on your own computer. A hosted
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by the author. Add a `LICENSE` file before others reuse the code.
+Burrow is released under the [MIT License](LICENSE). You may use, change and share the code, as long as the copyright notice and license text come along with it.
