@@ -1,4 +1,4 @@
-import { normalize } from "./merge";
+import { COURSE_CODE as CODE, courseKey, normalize } from "./merge";
 import type { Course, Lecture, SessionKind, Workspace } from "./types";
 import { addDays, localDay } from "./srs";
 
@@ -57,12 +57,7 @@ export function parseIcs(text: string): TimetableEvent[] {
   return events;
 }
 
-const CODE = /\b[A-ZÅÄÖ]{2,5}\d{2,5}[A-Z]?\b/;
-
-/** The bare course code, so "SF1624 HT26 (TCOMK)" from Canvas still matches "SF1624" in TimeEdit. */
-export function courseKey(course: Pick<Course, "code">): string | null {
-  return course.code.toUpperCase().match(CODE)?.[0] ?? null;
-}
+export { courseKey };
 
 const has = (text: string, key: string) => new RegExp(`(^|[^A-Z0-9])${key}([^A-Z0-9]|$)`).test(text.toUpperCase());
 

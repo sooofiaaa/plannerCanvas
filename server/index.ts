@@ -27,6 +27,8 @@ app.onError((err, c) => {
   if (err instanceof CanvasError || err instanceof SyllabusError) {
     return c.json({ error: err.message }, err.status as 400);
   }
+  // c.req.json() throws this for an empty or broken body.
+  if (err instanceof SyntaxError) return c.json({ error: "Burrow couldn't read that request. Please try again." }, 400);
   console.error(err);
   return c.json({ error: "Something went wrong on the Burrow server." }, 500);
 });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isDue, isStruggling } from "../../shared/srs";
 import type { Course, Lecture, Workspace } from "../../shared/types";
-import { dayOf, daysUntil, fmtDay, relDue, today } from "../lib/dates";
+import { byDateTime, dayOf, fmtDay, notOver, relDue, today, upcomingTasks } from "../lib/dates";
 import { createNote, go, removeFromDesk, useStore } from "../store";
 import { Critter } from "../ui/Pixel";
 import { Btn, Empty, Meter, TaskRow, Win } from "../ui/kit";
@@ -47,8 +47,8 @@ function FinalGradeFields({ course }: { course: Course }) {
 function Overview({ course, ws }: { course: Course; ws: Workspace }) {
   const now = today();
   const tasks = ws.tasks.filter((t) => t.courseId === course.id);
-  const nextTask = tasks.filter((t) => !t.done && t.due && daysUntil(t.due) >= 0).sort((a, b) => a.due!.localeCompare(b.due!))[0];
-  const nextSession = ws.lectures.filter((l) => l.courseId === course.id && l.date && l.date >= now).sort((a, b) => a.date!.localeCompare(b.date!))[0];
+  const nextTask = upcomingTasks(tasks)[0];
+  const nextSession = ws.lectures.filter((l) => l.courseId === course.id && notOver(l)).sort(byDateTime)[0];
   const exam = [...tasks.filter((t) => t.kind === "exam" && t.due && !t.done).map((t) => dayOf(t.due!)),
     ...ws.lectures.filter((l) => l.courseId === course.id && l.kind === "exam" && l.date && l.date >= now).map((l) => l.date!)].sort()[0];
   const dueCards = ws.cards.filter((c) => c.courseId === course.id && isDue(c, now)).length;
@@ -118,7 +118,7 @@ export function CourseView({ courseId, tab = "overview" }: { courseId?: string; 
   if (!course) return <Win title="Not found"><Empty mood="sleepy"><strong>That course has wandered off.</strong><a href="#/">Back to the desktop</a></Empty></Win>;
 
   const openUpload = () => setUploading(true);
-  const lectures = ws.lectures.filter((l) => l.courseId === course.id).sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
+  const lectures = ws.lectures.filter((l) => l.courseId === course.id).sort(byDateTime);
   const tasks = ws.tasks.filter((t) => t.courseId === course.id).sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? "9").localeCompare(b.due ?? "9"));
   const notes = ws.notes.filter((n) => n.courseId === course.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const news = ws.announcements.filter((a) => a.courseId === course.id).sort((a, b) => b.postedAt.localeCompare(a.postedAt));

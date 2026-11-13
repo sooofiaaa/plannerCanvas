@@ -14,6 +14,21 @@ export function normalize(s: string): string {
   return s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+export const COURSE_CODE = /\b[A-ZÅÄÖ]{2,5}\d{2,5}[A-Z]?\b/;
+
+/** The bare course code, so "SF1624 HT26 (TCOMK)" from Canvas still matches "SF1624" typed by hand or read from TimeEdit. */
+export function courseKey(course: Pick<Course, "code">): string | null {
+  return course.code.toUpperCase().match(COURSE_CODE)?.[0] ?? null;
+}
+
+/** Same course code, ignoring the term and programme Canvas adds after it. */
+export function sameCode(a: string, b: string): boolean {
+  const ka = courseKey({ code: a });
+  const kb = courseKey({ code: b });
+  if (ka && kb) return ka === kb;
+  return a !== "" && normalize(a) === normalize(b);
+}
+
 export function newCourse(ws: Workspace, id: string, fields: Partial<Course> & { name: string }): Course {
   const n = ws.courses.length;
   return {
@@ -46,7 +61,7 @@ export function mergeCanvas(
   const byCanvasId = new Map<number, Course>();
 
   const sameCourse = (x: Course, c: CanvasSyncPayload["courses"][number]) =>
-    x.canvasId === c.canvasId || (x.canvasId === undefined && x.code !== "" && normalize(x.code) === normalize(c.code));
+    x.canvasId === c.canvasId || (x.canvasId === undefined && sameCode(x.code, c.code));
 
   for (const c of payload.courses) {
     // Its assignments and announcements are skipped too, because they're looked up through byCanvasId.

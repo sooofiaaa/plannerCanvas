@@ -81,7 +81,34 @@ export function sessionsOnDay<L extends { title: string; date?: string; courseId
   const taskKeys = new Set(
     tasks.filter((t) => t.due && dayOf(t.due) === day).map((t) => `${t.courseId}:${normalize(t.title)}`),
   );
-  return lectures.filter((l) => l.date === day && !taskKeys.has(`${l.courseId}:${normalize(l.title)}`));
+  return lectures.filter((l) => l.date === day && !taskKeys.has(`${l.courseId}:${normalize(l.title)}`)).sort(byDateTime);
+}
+
+/** "08:00–10:00", "10.15-12" or "13:00" as zero-padded HH:MM strings, in order. */
+function clockTimes(time?: string): string[] {
+  return (time ?? "").match(/\d{1,2}[:.]\d{2}/g)?.map((t) => t.replace(".", ":").padStart(5, "0")) ?? [];
+}
+
+/** Orders classes by day, then by start time. Classes without a date or time go last. */
+export function byDateTime(a: { date?: string; time?: string }, b: { date?: string; time?: string }): number {
+  return (a.date ?? "9").localeCompare(b.date ?? "9") || (clockTimes(a.time)[0] ?? "9").localeCompare(clockTimes(b.time)[0] ?? "9");
+}
+
+/** True until a class has ended. One with no end time counts until the end of its day. */
+export function notOver(lecture: { date?: string; time?: string }, now = new Date()): boolean {
+  if (!lecture.date) return false;
+  const day = localDay(now);
+  if (lecture.date !== day) return lecture.date > day;
+  const end = clockTimes(lecture.time).at(-1);
+  const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return !end || end > clock;
+}
+
+/** Open tasks whose deadline hasn't passed yet, soonest first. */
+export function upcomingTasks<T extends { done: boolean; due?: string }>(tasks: T[], now = new Date()): T[] {
+  return tasks
+    .filter((t) => !t.done && t.due && dueInstant(t.due) >= now)
+    .sort((a, b) => dueInstant(a.due!).getTime() - dueInstant(b.due!).getTime());
 }
 
 export type Bucket ="Overdue" | "Today" | "Tomorrow" | "Next 7 days" | "Later" | "No date";

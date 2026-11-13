@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { isDue } from "../../shared/srs";
 import type { Announcement, CritterKey, ColorKey, Workspace } from "../../shared/types";
-import { addDays, bucketOf, BUCKETS, daysUntil, dayNumber, dayOf, fmtDue, mondayOf, relDue, sessionsOnDay, today, weekdayShort, type Bucket } from "../lib/dates";
+import { addDays, bucketOf, byDateTime, notOver, upcomingTasks, BUCKETS, daysUntil, dayNumber, dayOf, fmtDue, mondayOf, relDue, sessionsOnDay, today, weekdayShort, type Bucket } from "../lib/dates";
 import { addCourse, go, useStore } from "../store";
 import { Critter, CRITTER_NAMES } from "../ui/Pixel";
 import { Btn, CourseTag, Dialog, Empty, Field, Meter, TaskRow, Win } from "../ui/kit";
@@ -11,12 +11,13 @@ function greeting(ws: Workspace) {
   const open = ws.tasks.filter((t) => !t.done && t.due);
   const overdue = open.filter((t) => bucketOf(t.due) === "Overdue" && daysUntil(t.due!) >= -14);
   const dueToday = open.filter((t) => bucketOf(t.due) === "Today");
-  const week = open.filter((t) => { const n = daysUntil(t.due!); return n >= 0 && n <= 7; });
+  // Today's tasks are counted above, so the week count starts tomorrow.
+  const week = open.filter((t) => { const n = daysUntil(t.due!); return n >= 1 && n <= 7; });
   const next = open.filter((t) => bucketOf(t.due) !== "Overdue").sort((a, b) => dayOf(a.due!).localeCompare(dayOf(b.due!)))[0];
   const parts: string[] = [];
   if (overdue.length) parts.push(`${overdue.length} ${overdue.length === 1 ? "thing is" : "things are"} past due.`);
   if (dueToday.length) parts.push(`${dueToday.length} due today.`);
-  if (week.length) parts.push(`${week.length} due in the next 7 days.`);
+  if (week.length) parts.push(`${week.length}${dueToday.length ? " more" : ""} due in the next 7 days.`);
   if (next) parts.push(`Next up: ${next.title}, ${relDue(next.due!)}.`);
   const hour = new Date().getHours();
   const hello = hour < 5 ? "Up late?" : hour < 12 ? "Good morning!" : hour < 18 ? "Hi there!" : "Good evening!";
@@ -80,9 +81,9 @@ function CourseCard({ courseId, ws }: { courseId: string; ws: Workspace }) {
   const course = ws.courses.find((c) => c.id === courseId)!;
   const tasks = ws.tasks.filter((t) => t.courseId === courseId);
   const done = tasks.filter((t) => t.done).length;
-  const next = tasks.filter((t) => !t.done && t.due && daysUntil(t.due) >= 0).sort((a, b) => a.due!.localeCompare(b.due!))[0];
+  const next = upcomingTasks(tasks)[0];
   const now = today();
-  const session = ws.lectures.filter((l) => l.courseId === courseId && l.date && l.date >= now).sort((a, b) => a.date!.localeCompare(b.date!))[0];
+  const session = ws.lectures.filter((l) => l.courseId === courseId && notOver(l)).sort(byDateTime)[0];
   const due = ws.cards.filter((c) => c.courseId === courseId && isDue(c, now)).length;
   const unread = ws.announcements.filter((a) => a.courseId === courseId && !a.read).length;
   return (

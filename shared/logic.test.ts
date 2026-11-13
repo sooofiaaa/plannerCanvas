@@ -118,6 +118,26 @@ describe("removing courses", () => {
     expect(workspace.courses).toHaveLength(0);
     expect([workspace.tasks, workspace.announcements, workspace.notes, workspace.cards].flat()).toHaveLength(0);
   });
+  it("matches a course added by hand to Canvas's longer course code", () => {
+    const ws = emptyWorkspace();
+    ws.courses.push({ ...mergeCanvas(emptyWorkspace(), payload(), id, NOW).workspace.courses[0], id: "mine", code: "SF1624", canvasId: undefined });
+    const kth = payload({ courses: [{ canvasId: 7, code: "SF1624 HT26 (TCOMK)", name: "Algebra och geometri", teachers: [] }], assignments: [], announcements: [] });
+    const { workspace } = mergeCanvas(ws, kth, id, NOW);
+    expect(workspace.courses.map((c) => c.id)).toEqual(["mine"]);
+    expect(workspace.courses[0].canvasId).toBe(7);
+  });
+  it("keeps a removed course away when Canvas adds the term to its code", () => {
+    const ws = emptyWorkspace();
+    ws.courses.push({ ...mergeCanvas(emptyWorkspace(), payload(), id, NOW).workspace.courses[0], id: "old", code: "SF1624", canvasId: undefined });
+    removeCourses(ws, ["old"], NOW);
+    const kth = payload({ courses: [{ canvasId: 7, code: "SF1624 HT26 (TCOMK)", name: "Algebra", teachers: [] }], assignments: [], announcements: [] });
+    expect(mergeCanvas(ws, kth, id, NOW).workspace.courses).toHaveLength(0);
+  });
+  it("doesn't merge different courses that share no code", () => {
+    const ws = mergeCanvas(emptyWorkspace(), payload(), id, NOW).workspace;
+    const other = payload({ courses: [{ canvasId: 2, code: "SF1625 HT26", name: "Envariabel", teachers: [] }], assignments: [], announcements: [] });
+    expect(mergeCanvas(ws, other, id, NOW).workspace.courses).toHaveLength(2);
+  });
   it("stays removed after another sync, without new work arriving", () => {
     const { workspace, courseId } = setup();
     removeCourses(workspace, [courseId], NOW);

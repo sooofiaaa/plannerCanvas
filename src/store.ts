@@ -200,9 +200,14 @@ export function createCard(fields: { courseId: string; lectureId?: string; noteI
   });
 }
 
+/** A broken link like "%E0%A4" would otherwise throw and freeze navigation. */
+function safeDecode(part: string): string {
+  try { return decodeURIComponent(part); } catch { return part; }
+}
+
 /* Hash routing: #/courses/abc/schedule -> ["courses", "abc", "schedule"] */
 function parseHash(): string[] {
-  return location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  return location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(safeDecode);
 }
 
 export function useRoute(): string[] {
