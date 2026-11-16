@@ -122,6 +122,16 @@ export function Meter({ value, max, label }: { value: number; max: number; label
   );
 }
 
+const num = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 2 });
+
+/** "8 / 10", "A", "8 / 10 · A" or "Complete". Null until Canvas has a published result. */
+export function resultLabel(t: Pick<Task, "score" | "points" | "grade">): string | null {
+  const pts = t.score === undefined ? "" : t.points ? `${num(t.score)} / ${num(t.points)}` : `${num(t.score)} p`;
+  const sameAsScore = t.grade !== undefined && t.score !== undefined && Number(t.grade) === t.score;
+  const grade = t.grade && !sameAsScore ? t.grade[0].toUpperCase() + t.grade.slice(1) : "";
+  return [pts, grade].filter(Boolean).join(" · ") || null;
+}
+
 const KIND_LABEL: Record<Task["kind"], string> = {
   assignment: "Assignment", quiz: "Quiz", exam: "Exam", project: "Project",
   presentation: "Presentation", lab: "Lab", todo: "To-do",
@@ -146,6 +156,7 @@ export function TaskRow({ task, showCourse = true }: { task: Task; showCourse?: 
           {showCourse && <CourseTag course={course} />}
           <span className={`chip chip-${task.kind}`}>{KIND_LABEL[task.kind]}</span>
           {task.weight && <span className="chip">{task.weight}</span>}
+          {resultLabel(task) && <span className="chip chip-score" title="Your result in Canvas">{resultLabel(task)}</span>}
           {task.source === "canvas" && <span className="chip chip-src">Canvas</span>}
           {task.source === "syllabus" && <span className="chip chip-src">Syllabus</span>}
         </div>

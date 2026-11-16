@@ -83,6 +83,19 @@ describe("mergeCanvas", () => {
     expect(workspace.tasks[0]).toMatchObject({ title: "HW 1 v2", due: "2026-11-25T22:59:00Z", done: true });
     expect(workspace.announcements[0].read).toBe(true);
   });
+  it("stores results and counts new ones, and clears a result Canvas hides again", () => {
+    const graded = { canvasId: 10, courseCanvasId: 1, title: "HW 1", submitted: true, points: 10, score: 9, grade: "9", gradedAt: "2026-11-10T10:00:00Z", comments: [{ author: "Ada", comment: "Good", at: NOW }] };
+    let { workspace, summary } = mergeCanvas(emptyWorkspace(), payload(), id, NOW);
+    expect(summary.newGrades).toBe(0);
+    ({ workspace, summary } = mergeCanvas(workspace, payload({ assignments: [graded] }), id, NOW));
+    expect(summary.newGrades).toBe(1);
+    expect(workspace.tasks[0]).toMatchObject({ score: 9, points: 10, feedback: [{ comment: "Good" }] });
+    ({ workspace, summary } = mergeCanvas(workspace, payload({ assignments: [graded] }), id, NOW));
+    expect(summary.newGrades).toBe(0);
+    ({ workspace } = mergeCanvas(workspace, payload({ assignments: [{ ...graded, score: undefined, grade: undefined, gradedAt: undefined, comments: undefined }] }), id, NOW));
+    expect(workspace.tasks[0].score).toBeUndefined();
+    expect(workspace.tasks[0].feedback).toBeUndefined();
+  });
   it("marks submitted work done", () => {
     const { workspace } = mergeCanvas(emptyWorkspace(), payload({ assignments: [{ canvasId: 10, courseCanvasId: 1, title: "HW", submitted: true }] }), id, NOW);
     expect(workspace.tasks[0].done).toBe(true);

@@ -113,7 +113,8 @@ export const useStore = create<Store>((set, get) => ({
 
 function syncMessage(s: SyncSummary, warnings: string[]): string {
   const base = `Synced ${s.courses} course${s.courses === 1 ? "" : "s"}: ${s.newTasks} new deadline${s.newTasks === 1 ? "" : "s"}, ${s.newAnnouncements} new announcement${s.newAnnouncements === 1 ? "" : "s"}.`;
-  return warnings.length ? `${base} Some data was skipped: ${warnings[0]}` : base;
+  const graded = s.newGrades ? `${base} ${s.newGrades} new result${s.newGrades === 1 ? "" : "s"} on the Grading tab.` : base;
+  return warnings.length ? `${graded} Some data was skipped: ${warnings[0]}` : graded;
 }
 
 function timetableMessage(s: TimetableSummary): string {

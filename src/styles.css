@@ -214,6 +214,7 @@ input:not([type="checkbox"]):not([type="file"]), select, textarea {
 .chip-lab { background: var(--teal); }
 .chip-project, .chip-presentation { background: var(--lilac); }
 .chip-src { background: transparent; border-style: dashed; }
+.chip-score { background: var(--mint); border-color: var(--ink); }
 
 .course-tag {
   display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 3px;
@@ -588,3 +589,15 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
 .card-filter .task-course[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
 .card-filter .task-course .muted { font-size: 12px; }
 .linkish { background: none; border: 0; padding: 0 4px; color: var(--teal-deep); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* Canvas results and files */
+.result { padding: 8px 4px; border-bottom: 1px dashed var(--shade); }
+.result:last-child { border-bottom: 0; }
+.result-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.result-head strong { flex: 1; min-width: 12ch; }
+.result details { margin-top: 4px; }
+.result summary { cursor: pointer; }
+.feedback { margin-top: 6px; padding: 8px 10px; background: #fff; border: 1px solid var(--shade); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.file-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 4px; border-bottom: 1px dashed var(--shade); }
+.file-row:last-child { border-bottom: 0; }
+.file-name { flex: 1; min-width: 14ch; overflow-wrap: anywhere; }

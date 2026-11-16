@@ -47,7 +47,7 @@ export async function assertPublicHost(host: string) {
   }
 }
 
-function baseUrl(domain: string): { origin: string; dev: boolean } {
+export function baseUrl(domain: string): { origin: string; dev: boolean } {
   const dev = process.env.CANVAS_DEV_ORIGIN;
   return dev ? { origin: dev, dev: true } : { origin: `https://${domain}`, dev: false };
 }
@@ -61,7 +61,7 @@ export function nextLink(header: string | null): string | null {
   return null;
 }
 
-async function request(url: string, token: string): Promise<Response> {
+export async function request(url: string, token: string): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(url, {
@@ -72,14 +72,16 @@ async function request(url: string, token: string): Promise<Response> {
   } catch {
     throw new CanvasError("Couldn't reach Canvas. Check the address and your connection.");
   }
-  if (res.status === 401) throw new CanvasError("Canvas rejected that access token. It may be expired.", 401);
+  // Canvas answers 401 both for a bad token and for "not allowed to see this". Only a bad token sends WWW-Authenticate.
+  if (res.status === 401 && res.headers.has("www-authenticate")) throw new CanvasError("Canvas rejected that access token. It may be expired.", 401);
+  if (res.status === 401) throw new CanvasError("Canvas denied access to this data.", 403);
   if (res.status === 403) throw new CanvasError("Canvas denied access to this data.", 403);
   if (!res.ok) throw new CanvasError(`Canvas answered with an error (${res.status}).`);
   return res;
 }
 
 /** Fetches every page. Only follows links on the same origin, so the token can't leak elsewhere. */
-async function getAll<T>(origin: string, path: string, token: string): Promise<T[]> {
+export async function getAll<T>(origin: string, path: string, token: string): Promise<T[]> {
   const out: T[] = [];
   let url: string | null = `${origin}${path}`;
   for (let page = 0; url && page < 50; page++) {
@@ -124,6 +126,10 @@ interface RawAssignment {
   id: number; name: string; due_at: string | null; description: string | null; html_url?: string;
   points_possible?: number; published?: boolean;
   submission?: { submitted_at: string | null; workflow_state?: string };
+}
+interface RawSubmission {
+  assignment_id: number; score: number | null; grade: string | null; graded_at: string | null;
+  submission_comments?: { author_name?: string; comment: string; created_at: string }[];
 }
 interface RawAnnouncement {
   id: number; title: string; message: string; posted_at: string; html_url?: string;
@@ -173,6 +179,27 @@ export async function syncCanvas(domain: string, token: string, skip: readonly n
       }
     } catch (err) {
       warnings.push(`${c.name}: assignments unavailable (${(err as Error).message})`);
+      return;
+    }
+    // Results and teacher comments. Canvas only returns scores the teacher has published.
+    try {
+      const subs = await getAll<RawSubmission>(
+        origin, `/api/v1/courses/${c.canvasId}/students/submissions?include[]=submission_comments&per_page=100`, token,
+      );
+      const byAssignment = new Map(subs.map((x) => [x.assignment_id, x]));
+      for (const a of assignments) {
+        const sub = a.courseCanvasId === c.canvasId ? byAssignment.get(a.canvasId) : undefined;
+        if (!sub) continue;
+        a.score = sub.score ?? undefined;
+        a.grade = sub.grade ?? undefined;
+        a.gradedAt = sub.score !== null || sub.grade !== null ? sub.graded_at ?? undefined : undefined;
+        const comments = (sub.submission_comments ?? [])
+          .filter((m) => m.comment?.trim())
+          .map((m) => ({ author: m.author_name, comment: m.comment.trim().slice(0, 4000), at: m.created_at }));
+        if (comments.length) a.comments = comments;
+      }
+    } catch (err) {
+      warnings.push(`${c.name}: grades unavailable (${(err as Error).message})`);
     }
   }));
 

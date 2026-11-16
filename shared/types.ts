@@ -67,7 +67,16 @@ export interface Task {
   url?: string;
   source: Source;
   canvasId?: number;
+  /** From Canvas: what the assignment is worth, and your result once it's graded and published. */
+  points?: number;
+  score?: number;
+  grade?: string;
+  gradedAt?: string;
+  feedback?: Feedback[];
 }
+
+/** A comment on your submission, usually from a teacher or TA. */
+export interface Feedback { author?: string; comment: string; at: string }
 
 export interface Announcement {
   id: string;
@@ -176,6 +185,22 @@ export interface CanvasAssignment {
   url?: string;
   points?: number;
   submitted: boolean;
+  /** Absent until the result is published in Canvas. */
+  score?: number;
+  grade?: string;
+  gradedAt?: string;
+  comments?: Feedback[];
+}
+
+/** A file in a Canvas course. Listed live, never stored in the workspace. */
+export interface CanvasFile {
+  id: number;
+  name: string;
+  size: number;
+  contentType: string;
+  updatedAt?: string;
+  /** False when the teacher has locked it, e.g. until a date. */
+  available: boolean;
 }
 export interface CanvasAnnouncement {
   canvasId: number;

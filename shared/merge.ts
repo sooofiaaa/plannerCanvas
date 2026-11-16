@@ -45,7 +45,16 @@ export function newCourse(ws: Workspace, id: string, fields: Partial<Course> & {
   };
 }
 
-export interface SyncSummary { courses: number; newTasks: number; updatedTasks: number; newAnnouncements: number }
+export interface SyncSummary { courses: number; newTasks: number; updatedTasks: number; newAnnouncements: number; newGrades: number }
+
+/** Canvas owns results, so a hidden or removed grade disappears here too. */
+function setResult(task: Task, a: CanvasSyncPayload["assignments"][number]) {
+  task.points = a.points;
+  task.score = a.score;
+  task.grade = a.grade;
+  task.gradedAt = a.gradedAt;
+  task.feedback = a.comments;
+}
 
 /**
  * Merges a Canvas sync into the workspace. Canvas owns titles and due dates;
@@ -57,7 +66,7 @@ export function mergeCanvas(
   const ws: Workspace = input.demo
     ? { ...emptyWorkspace(), prefs: input.prefs }
     : structuredClone(input);
-  const summary: SyncSummary = { courses: 0, newTasks: 0, updatedTasks: 0, newAnnouncements: 0 };
+  const summary: SyncSummary = { courses: 0, newTasks: 0, updatedTasks: 0, newAnnouncements: 0, newGrades: 0 };
   const byCanvasId = new Map<number, Course>();
 
   const sameCourse = (x: Course, c: CanvasSyncPayload["courses"][number]) =>
@@ -97,14 +106,18 @@ export function mergeCanvas(
       task.url = a.url;
       task.description = a.description ?? task.description;
       task.done = task.done || a.submitted;
+      if (a.gradedAt && a.gradedAt !== task.gradedAt) summary.newGrades++;
+      setResult(task, a);
       summary.updatedTasks++;
     } else {
       task = {
         id: id(), courseId: course.id, title: a.title, kind: "assignment", due: a.due,
         done: a.submitted, description: a.description, url: a.url, source: "canvas", canvasId: a.canvasId,
       };
+      setResult(task, a);
       ws.tasks.push(task);
       summary.newTasks++;
+      if (a.gradedAt) summary.newGrades++;
     }
   }
 

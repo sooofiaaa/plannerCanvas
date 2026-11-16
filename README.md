@@ -20,8 +20,9 @@ It's built for students at KTH, but works with any school that uses Canvas. Burr
 ## Features
 
 - **Desktop:** a greeting with what's due, this week at a glance, your courses, flashcards waiting for review and the latest announcements.
-- **Courses:** every course has the same tabs: Overview, Schedule, Deadlines, Readings, Grading, Notes, Flashcards and Announcements.
-- **Canvas sync:** courses, assignments with due dates and announcements. Burrow only reads from Canvas and never changes anything there.
+- **Courses:** every course has the same tabs: Overview, Schedule, Deadlines, Readings, Files, Grading, Notes, Flashcards and Announcements.
+- **Canvas sync:** courses, assignments with due dates, your results and teacher feedback, and announcements. Burrow only reads from Canvas and never changes anything there.
+- **Canvas files:** browse a course's files and make flashcards from lecture slides without downloading them yourself.
 - **TimeEdit sync:** lectures, exercises, labs and exams, with times and rooms, matched to courses by course code.
 - **Syllabus reading:** upload a syllabus or kurs-PM (PDF, DOCX, TXT or MD), give a link to it, or paste its text. Burrow fills in the schedule, deadlines, readings and grading.
 - **Calendar and tasks:** a month view, plus a task list grouped into Overdue, Today, Tomorrow, Next 7 days and Later.
@@ -74,6 +75,10 @@ Press **Sync** in the taskbar to fetch the latest from Canvas and TimeEdit.
 
 **Flashcards from a file:** on the Flashcards page or a course's Flashcards tab, choose *Make cards from a file* and upload lecture slides or notes (PDF, DOCX, TXT or MD, up to 20 MB). Claude drafts the cards, with math where it fits, and you tick, edit or drop each one before it's added. Needs a Claude API key. PowerPoint files need to be saved as PDF first.
 
+**Flashcards from Canvas:** a course's Files tab lists its PDFs and Word files from Canvas, newest first. *Make cards* downloads the file and drafts cards from it the same way. Some teachers turn off Files or only put slides in Modules; then download the file from Canvas and use *Make cards from a file*. PowerPoint files need to be saved as PDF first.
+
+**Results and feedback:** each Canvas sync fetches your scores, grades and teacher comments once they're published. They appear on the course's Grading tab under *Your results*, and as a green chip in the task list. After a sync, Burrow tells you how many new results arrived.
+
 **Practising:** *Practice* reviews the cards that are due and schedules each one's next review. *Practice anyway* and *Hard ones* let you study ahead without changing that schedule. Flip a card with the space bar and grade it with keys 1 to 4. In *All cards*, the course buttons choose which courses' cards are listed.
 
 **Math:** write `$$x^2$$` for a formula inside a sentence and `$$$\int_0^1 x\,dx$$$` for a formula on its own line, in flashcards and notes alike.
@@ -106,6 +111,7 @@ If you change `BURROW_API_PORT` for `npm run dev`, also change the proxy port in
 - **Back up:** Settings → *Download backup* saves your workspace as a JSON file. It doesn't include your tokens or keys. You can also copy the whole `.data` folder.
 - **Moving the project:** `.data` is a hidden folder, so Finder doesn't show it. Move it along with the rest of the project, or press Cmd+Shift+. in Finder to show hidden files.
 - The server only accepts requests from Burrow's own page on this computer.
+- Your Canvas results and teacher comments are saved in `workspace.json` like the rest of your study data. Canvas files are never saved; Burrow downloads one only when you make cards from it, and your Canvas token is only sent to your Canvas address, not to the file storage Canvas redirects downloads to.
 - When a Claude key is set, the files you ask Burrow to read are sent to Anthropic's API. Nothing else leaves your computer, apart from the requests to Canvas and TimeEdit.
 
 ## Troubleshooting
@@ -116,6 +122,7 @@ If you change `BURROW_API_PORT` for `npm run dev`, also change the proxy port in
 | The taskbar says "Not saved!" with a Reload button | Burrow is open in another tab that saved newer work. Reload this tab. |
 | The taskbar says "Not saved!" with Try again | The server stopped. Start it again, then press Try again. |
 | Canvas rejects the token | Tokens can expire or be removed. Make a new one in Canvas and connect again. |
+| "Canvas won't list the files in this course" | The teacher has turned off Files for students. Download the file from Canvas instead and use *Make cards from a file*. |
 | TimeEdit classes don't show up | The course in Burrow needs the same course code as in TimeEdit, such as SF1624. |
 | `EADDRINUSE` for port 8787, or the page opens on 5174 | Burrow is already running in another terminal. Stop that one first, or use the one that's running. |
 | Sample courses came back | `.data` is missing. Restore it from your backup or from where the project was before. |

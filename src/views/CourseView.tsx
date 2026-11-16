@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { isDue, isStruggling } from "../../shared/srs";
-import type { Course, Lecture, Workspace } from "../../shared/types";
-import { byDateTime, dayOf, fmtDay, notOver, relDue, today, upcomingTasks } from "../lib/dates";
+import type { Course, Lecture, Task, Workspace } from "../../shared/types";
+import { byDateTime, dayOf, fmtDay, fmtDue, notOver, relDue, today, upcomingTasks } from "../lib/dates";
 import { createNote, go, removeFromDesk, useStore } from "../store";
 import { Critter } from "../ui/Pixel";
-import { Btn, Empty, Meter, TaskRow, Win } from "../ui/kit";
+import { Btn, Empty, Meter, resultLabel, TaskRow, Win } from "../ui/kit";
 import { AddCardForm, CardList, MasteryBar } from "./CardsView";
 import { GradeSelect } from "./GradesView";
+import { CanvasFilesTab } from "./CanvasFiles";
 import { CardsFromFile } from "./CardsFromFile";
 import { NewsItem } from "./Dashboard";
 import { SyllabusImport } from "./SyllabusImport";
@@ -14,7 +15,7 @@ import { AddTaskForm } from "./TasksView";
 
 /* Every course gets exactly these tabs, in this order, whatever its teacher did on Canvas. */
 const TABS = [
-  ["overview", "Overview"], ["schedule", "Schedule"], ["deadlines", "Deadlines"], ["readings", "Readings"],
+  ["overview", "Overview"], ["schedule", "Schedule"], ["deadlines", "Deadlines"], ["readings", "Readings"], ["files", "Files"],
   ["grading", "Grading"], ["notes", "Notes"], ["cards", "Flashcards"], ["news", "Announcements"],
 ] as const;
 
@@ -86,6 +87,42 @@ function Overview({ course, ws }: { course: Course; ws: Workspace }) {
           <ul>{course.policies.map((p) => <li key={p.title} className="reading"><div><strong>{p.title}.</strong> {p.summary}</div></li>)}</ul>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Scores and teacher comments from Canvas, newest result first. */
+function Results({ tasks }: { tasks: Task[] }) {
+  const list = tasks
+    .filter((t) => resultLabel(t) || t.feedback?.length)
+    .sort((a, b) => (b.gradedAt ?? "").localeCompare(a.gradedAt ?? "") || (b.due ?? "").localeCompare(a.due ?? ""));
+  if (list.length === 0) return null;
+  return (
+    <div>
+      <h3 className="group-title">Your results</h3>
+      <ul>
+        {list.map((t) => (
+          <li key={t.id} className="result">
+            <div className="result-head">
+              <strong>{t.title}</strong>
+              {t.gradedAt && <span className="small muted">{fmtDue(t.gradedAt)}</span>}
+              <span className={resultLabel(t) ? "chip chip-score" : "chip"}>{resultLabel(t) ?? "No result yet"}</span>
+            </div>
+            {t.feedback && t.feedback.length > 0 && (
+              <details>
+                <summary className="small">Feedback ({t.feedback.length})</summary>
+                {t.feedback.map((f, i) => (
+                  <div key={i} className="feedback">
+                    <div className="small muted">{[f.author, fmtDue(f.at)].filter(Boolean).join(" · ")}</div>
+                    {f.comment}
+                  </div>
+                ))}
+              </details>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="small muted">From Canvas. Results show up once your teacher publishes them.</p>
     </div>
   );
 }
@@ -166,7 +203,11 @@ export function CourseView({ courseId, tab = "overview" }: { courseId?: string; 
             </li>
           ))}</ul>
         ) : <NeedsSyllabus course={course} what="reading list" onUpload={openUpload} />)}
-        {active === "grading" && (course.grading.components.length || course.grading.scale ? (
+        {active === "files" && <CanvasFilesTab course={course} />}
+        {active === "grading" && (
+          <div className="stack">
+            <Results tasks={tasks} />
+            {course.grading.components.length || course.grading.scale ? (
           <div className="stack">
             {course.grading.scale && <p><strong>Grade scale:</strong> {course.grading.scale}</p>}
             {course.grading.components.length > 0 && (
@@ -179,7 +220,9 @@ export function CourseView({ courseId, tab = "overview" }: { courseId?: string; 
               <div><h3 className="group-title">To pass</h3><ul className="tiptap" style={{ listStyle: "square", paddingLeft: 20 }}>{course.grading.passRequirements.map((p) => <li key={p}>{p}</li>)}</ul></div>
             )}
           </div>
-        ) : <NeedsSyllabus course={course} what="grading info" onUpload={openUpload} />)}
+            ) : <NeedsSyllabus course={course} what="grading info" onUpload={openUpload} />}
+          </div>
+        )}
         {active === "notes" && (
           <div className="stack">
             <div><Btn icon="plus" onClick={() => go(`/notes/${createNote(course.id)}`)}>New note</Btn></div>

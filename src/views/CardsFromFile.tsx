@@ -12,21 +12,31 @@ type Stage =
   | { name: "reading"; fileName: string }
   | { name: "review"; result: CardDraftResult };
 
+/** A file picked on a course's Files tab. The server downloads it from Canvas. */
+export interface CanvasFileRef { courseCanvasId: number; id: number; name: string }
+
 const AMOUNT_LABEL: Record<CardAmount, string> = { few: "A few (about 10)", some: "Some (about 20)", many: "Lots (about 40)" };
 
-export function CardsFromFile({ courseId, onClose }: { courseId?: string; onClose: () => void }) {
+export function CardsFromFile({ courseId, canvasFile, onClose }: { courseId?: string; canvasFile?: CanvasFileRef; onClose: () => void }) {
   const courses = useStore((s) => s.ws.courses);
   const [course, setCourse] = useState(courseId ?? courses[0]?.id ?? "");
   const [stage, setStage] = useState<Stage>({ name: "choose" });
 
-  async function make(file: File, amount: CardAmount, focus: string) {
-    const form = new FormData();
-    form.append("file", file);
-    form.append("amount", amount);
-    form.append("focus", focus);
-    setStage({ name: "reading", fileName: file.name });
+  async function make(file: File | null, amount: CardAmount, focus: string) {
+    const request = canvasFile
+      ? () => api<CardDraftResult>("/api/cards/from-canvas", {
+        method: "POST", json: { courseId: canvasFile.courseCanvasId, fileId: canvasFile.id, amount, focus },
+      })
+      : () => {
+        const form = new FormData();
+        form.append("file", file!);
+        form.append("amount", amount);
+        form.append("focus", focus);
+        return api<CardDraftResult>("/api/cards/from-file", { method: "POST", body: form });
+      };
+    setStage({ name: "reading", fileName: canvasFile?.name ?? file!.name });
     try {
-      setStage({ name: "review", result: await api<CardDraftResult>("/api/cards/from-file", { method: "POST", body: form }) });
+      setStage({ name: "review", result: await request() });
     } catch (err) {
       setStage({ name: "choose", error: (err as Error).message });
     }
@@ -35,7 +45,7 @@ export function CardsFromFile({ courseId, onClose }: { courseId?: string; onClos
   return (
     <Dialog title="Make cards from a file" icon="cards" onClose={onClose} wide>
       {stage.name === "choose" && (
-        <Choose error={stage.error} course={course} setCourse={courseId ? undefined : setCourse} onMake={make} />
+        <Choose error={stage.error} course={course} setCourse={courseId ? undefined : setCourse} canvasFile={canvasFile} onMake={make} />
       )}
       {stage.name === "reading" && (
         <div className="boot" style={{ padding: 32 }} role="status">
@@ -45,14 +55,15 @@ export function CardsFromFile({ courseId, onClose }: { courseId?: string; onClos
         </div>
       )}
       {stage.name === "review" && (
-        <Review result={stage.result} courseId={course} onBack={() => setStage({ name: "choose" })} onClose={onClose} />
+        <Review result={stage.result} courseId={course} backLabel={canvasFile ? "Back" : "Use another file"} onBack={() => setStage({ name: "choose" })} onClose={onClose} />
       )}
     </Dialog>
   );
 }
 
-function Choose({ error, course, setCourse, onMake }: {
-  error?: string; course: string; setCourse?: (id: string) => void; onMake: (f: File, amount: CardAmount, focus: string) => void;
+function Choose({ error, course, setCourse, canvasFile, onMake }: {
+  error?: string; course: string; setCourse?: (id: string) => void; canvasFile?: CanvasFileRef;
+  onMake: (f: File | null, amount: CardAmount, focus: string) => void;
 }) {
   const aiReady = useStore((s) => s.status?.ai.configured);
   const hasCourses = useStore((s) => s.ws.courses.length > 0);
@@ -78,8 +89,13 @@ function Choose({ error, course, setCourse, onMake }: {
   if (!hasCourses) return <p>Add a course first, so the cards have a deck to go in.</p>;
 
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (file && course) onMake(file, amount, focus); }}>
-      <label
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); if ((file || canvasFile) && course) onMake(file, amount, focus); }}>
+      {canvasFile ? (
+        <div className="warn" style={{ backgroundColor: "var(--face)" }}>
+          <strong>{canvasFile.name}</strong>
+          <div className="small muted">From Canvas. Burrow downloads it and sends it to Claude.</div>
+        </div>
+      ) : <label
         className={`drop ${over ? "over" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
@@ -89,7 +105,7 @@ function Choose({ error, course, setCourse, onMake }: {
         <Icon name="upload" size={48} />
         <strong style={{ fontFamily: "var(--pixel)", fontSize: 19 }}>{file ? file.name : "Drop lecture slides or notes here"}</strong>
         <span className="muted small">{file ? "Click to choose a different file" : "or click to choose a PDF, DOCX, TXT or MD file (up to 20 MB)"}</span>
-      </label>
+      </label>}
       <div className="form-grid">
         {setCourse && <Field label="Deck"><CourseSelect value={course} onChange={setCourse} /></Field>}
         <Field label="How many cards">
@@ -104,7 +120,7 @@ function Choose({ error, course, setCourse, onMake }: {
       {error && <div className="err" role="alert">{error}</div>}
       <div className="row between">
         <span className="small muted">You'll check every card before it's added. PowerPoint files: save them as PDF first.</span>
-        <Btn type="submit" variant="primary" icon="cards" disabled={!file || !course}>Make cards</Btn>
+        <Btn type="submit" variant="primary" icon="cards" disabled={!(file || canvasFile) || !course}>Make cards</Btn>
       </div>
     </form>
   );
@@ -135,7 +151,9 @@ function DraftRow({ card, picked, onPick, onChange }: {
   );
 }
 
-function Review({ result, courseId, onBack, onClose }: { result: CardDraftResult; courseId: string; onBack: () => void; onClose: () => void }) {
+function Review({ result, courseId, backLabel, onBack, onClose }: {
+  result: CardDraftResult; courseId: string; backLabel: string; onBack: () => void; onClose: () => void;
+}) {
   const ws = useStore((s) => s.ws);
   const setToast = useStore((s) => s.setToast);
   const course = ws.courses.find((c) => c.id === courseId);
@@ -172,7 +190,7 @@ function Review({ result, courseId, onBack, onClose }: { result: CardDraftResult
         ))}
       </ul>
       <div className="row between">
-        <Btn onClick={onBack}>Use another file</Btn>
+        <Btn onClick={onBack}>{backLabel}</Btn>
         <Btn variant="primary" icon="plus" disabled={count === 0} onClick={add}>Add {count} card{count === 1 ? "" : "s"}</Btn>
       </div>
     </div>

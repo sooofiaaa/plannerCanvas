@@ -4,6 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import type { ConnectionStatus } from "../shared/types";
 import { draftCards } from "./cards";
+import { downloadCourseFile, listCourseFiles } from "./canvasFiles";
 import { CanvasError, normalizeDomain, syncCanvas, verifyToken } from "./canvas";
 import { loadSecrets, loadWorkspace, saveSecrets, saveWorkspace } from "./storage";
 import { MAX_UPLOAD_BYTES, MODEL, parseSyllabus, SyllabusError } from "./syllabus";
@@ -78,6 +79,16 @@ app.post("/api/canvas/sync", async (c) => {
   return c.json(await syncCanvas(canvas.domain, canvas.token, skip));
 });
 
+const canvasId = (v: unknown) => (typeof v === "number" || typeof v === "string") && /^\d{1,15}$/.test(String(v)) ? Number(v) : null;
+
+app.get("/api/canvas/courses/:id/files", async (c) => {
+  const { canvas } = await loadSecrets();
+  if (!canvas) return c.json({ error: "Connect Canvas in Settings first." }, 400);
+  const id = canvasId(c.req.param("id"));
+  if (id === null) return c.json({ error: "Unknown course." }, 400);
+  return c.json({ files: await listCourseFiles(canvas.domain, canvas.token, id) });
+});
+
 app.post("/api/timeedit/connect", async (c) => {
   const { url } = await c.req.json<{ url?: string }>();
   if (!url?.trim()) return c.json({ error: "Paste your TimeEdit subscription link." }, 400);
@@ -125,6 +136,21 @@ app.post("/api/cards/from-file", async (c) => {
   const focus = typeof form.focus === "string" ? form.focus : undefined;
   const { anthropicKey } = await loadSecrets();
   return c.json(await draftCards(file.name, new Uint8Array(await file.arrayBuffer()), anthropicKey ?? process.env.ANTHROPIC_API_KEY, { amount, focus }));
+});
+
+app.post("/api/cards/from-canvas", async (c) => {
+  const body = await c.req.json<{ courseId?: unknown; fileId?: unknown; amount?: unknown; focus?: unknown }>();
+  const { canvas, anthropicKey } = await loadSecrets();
+  if (!canvas) return c.json({ error: "Connect Canvas in Settings first." }, 400);
+  const courseId = canvasId(body.courseId);
+  const fileId = canvasId(body.fileId);
+  if (courseId === null || fileId === null) return c.json({ error: "Pick a file first." }, 400);
+  const key = anthropicKey ?? process.env.ANTHROPIC_API_KEY;
+  if (!key) return c.json({ error: "Making cards from a file needs a Claude API key. Add one in Settings." }, 400);
+  const amount = body.amount === "few" || body.amount === "many" ? body.amount : "some";
+  const focus = typeof body.focus === "string" ? body.focus : undefined;
+  const file = await downloadCourseFile(canvas.domain, canvas.token, courseId, fileId);
+  return c.json(await draftCards(file.name, file.bytes, key, { amount, focus }));
 });
 
 app.post("/api/syllabus/parse-url", async (c) => {
