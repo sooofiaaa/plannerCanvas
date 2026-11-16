@@ -11,6 +11,7 @@ import { CardsView, PracticeView } from "./views/CardsView";
 import { SettingsView } from "./views/SettingsView";
 import { ManageCoursesView } from "./views/ManageCoursesView";
 import { GradesView } from "./views/GradesView";
+import { ExamDetail, ExamPractice, ExamRoom } from "./views/ExamRoom";
 
 const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
   { href: "#/", key: "", label: "Desktop", icon: "home" },
@@ -18,6 +19,7 @@ const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
   { href: "#/tasks", key: "tasks", label: "Tasks", icon: "tasks" },
   { href: "#/notes", key: "notes", label: "Notes", icon: "note" },
   { href: "#/cards", key: "cards", label: "Flashcards", icon: "cards" },
+  { href: "#/exams", key: "exams", label: "Exam room", icon: "exam" },
   { href: "#/grades", key: "grades", label: "Grades", icon: "star" },
   { href: "#/settings", key: "settings", label: "Settings", icon: "gear" },
 ];
@@ -100,6 +102,10 @@ function Page({ route }: { route: string[] }) {
     case "settings": return <SettingsView />;
     case "manage": return <ManageCoursesView />;
     case "grades": return <GradesView />;
+    case "exams":
+      if (!route[1]) return <ExamRoom />;
+      if (route[1] === "for") return <ExamRoom key={route[2]} courseFilter={route[2]} />;
+      return route[2] === "practice" ? <ExamPractice key={route[1]} examId={route[1]} /> : <ExamDetail key={route[1]} examId={route[1]} />;
     default: return <Dashboard />;
   }
 }

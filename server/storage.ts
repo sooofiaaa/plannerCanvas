@@ -1,4 +1,5 @@
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const DATA_DIR = process.env.BURROW_DATA_DIR ?? path.resolve(".data");
@@ -49,4 +50,33 @@ export function saveWorkspace(rev: number, data: unknown): Promise<{ ok: boolean
   });
   queue = run.catch(() => undefined);
   return run;
+}
+
+/* Old exam files, kept apart from workspace.json so it stays small. */
+const EXAMS = path.join(DATA_DIR, "exams");
+const EXAM_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|docx|txt|md)$/;
+
+/** Only names this server made are accepted, so a request can't reach other files. */
+export const isExamFileId = (id: string) => EXAM_FILE.test(id);
+
+export async function saveExamFile(ext: string, bytes: Uint8Array): Promise<string> {
+  const id = `${randomUUID()}.${ext}`;
+  if (!isExamFileId(id)) throw new Error("Unsupported file type");
+  await mkdir(EXAMS, { recursive: true, mode: 0o700 });
+  await writeFile(path.join(EXAMS, id), bytes, { mode: 0o600 });
+  return id;
+}
+
+export async function readExamFile(id: string): Promise<Uint8Array | null> {
+  if (!isExamFileId(id)) return null;
+  try {
+    return await readFile(path.join(EXAMS, id));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+export async function deleteExamFile(id: string): Promise<void> {
+  if (isExamFileId(id)) await rm(path.join(EXAMS, id), { force: true });
 }

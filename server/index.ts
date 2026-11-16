@@ -6,8 +6,9 @@ import type { ConnectionStatus } from "../shared/types";
 import { draftCards } from "./cards";
 import { downloadCourseFile, listCourseFiles } from "./canvasFiles";
 import { CanvasError, normalizeDomain, syncCanvas, verifyToken } from "./canvas";
-import { loadSecrets, loadWorkspace, saveSecrets, saveWorkspace } from "./storage";
-import { MAX_UPLOAD_BYTES, MODEL, parseSyllabus, SyllabusError } from "./syllabus";
+import { deleteExamFile, isExamFileId, loadSecrets, loadWorkspace, readExamFile, saveExamFile, saveSecrets, saveWorkspace } from "./storage";
+import { readAnswers, readExam, type Upload } from "./exams";
+import { fileKind, MAX_UPLOAD_BYTES, MODEL, parseSyllabus, SyllabusError } from "./syllabus";
 import { fetchTimetable } from "./timeedit";
 import { fetchSyllabusPage } from "./webpage";
 
@@ -151,6 +152,70 @@ app.post("/api/cards/from-canvas", async (c) => {
   const focus = typeof body.focus === "string" ? body.focus : undefined;
   const file = await downloadCourseFile(canvas.domain, canvas.token, courseId, fileId);
   return c.json(await draftCards(file.name, file.bytes, key, { amount, focus }));
+});
+
+/** Checks an uploaded exam or answer sheet. Throws a friendly error for files Burrow can't read. */
+async function examUpload(file: unknown): Promise<Upload & { ext: string }> {
+  if (!(file instanceof File)) throw new SyllabusError("Please choose a file.", 400);
+  if (file.size > MAX_UPLOAD_BYTES) throw new SyllabusError("That file is over 20 MB.", 413);
+  fileKind(file.name);
+  return { name: file.name, ext: file.name.toLowerCase().split(".").pop()!, bytes: new Uint8Array(await file.arrayBuffer()) };
+}
+
+function jsonList(value: unknown): unknown[] {
+  try { const v = JSON.parse(String(value ?? "[]")); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+
+/** Stores an old exam, and its answer sheet if given. With a Claude key, also lists the questions and answers. */
+app.post("/api/exams/read", async (c) => {
+  const form = await c.req.parseBody();
+  const exam = await examUpload(form.file);
+  const solutions = form.solutions instanceof File ? await examUpload(form.solutions) : undefined;
+  const topics = jsonList(form.topics).filter((t): t is string => typeof t === "string");
+  const courseName = typeof form.courseName === "string" ? form.courseName : undefined;
+  const { anthropicKey } = await loadSecrets();
+  const key = anthropicKey ?? process.env.ANTHROPIC_API_KEY;
+  const read = key ? await readExam(exam, solutions, key, { courseName, topics }) : null;
+  const fileId = await saveExamFile(exam.ext, exam.bytes);
+  const solutionsFile = solutions && { fileId: await saveExamFile(solutions.ext, solutions.bytes), fileName: solutions.name };
+  return c.json({ fileId, fileName: exam.name, solutions: solutionsFile, draft: read?.draft ?? null, warnings: read?.warnings ?? [] });
+});
+
+/** Stores an answer sheet for a saved exam. With a Claude key, also matches an answer to each question. */
+app.post("/api/exams/solutions", async (c) => {
+  const form = await c.req.parseBody();
+  const solutions = await examUpload(form.solutions);
+  const questions = jsonList(form.questions)
+    .filter((q): q is { label: string; summary?: unknown } => typeof q === "object" && q !== null && typeof (q as { label?: unknown }).label === "string")
+    .map((q) => ({ label: q.label, summary: typeof q.summary === "string" ? q.summary : undefined }));
+  const { anthropicKey } = await loadSecrets();
+  const key = anthropicKey ?? process.env.ANTHROPIC_API_KEY;
+  const read = key && questions.length ? await readAnswers(solutions, key, questions) : null;
+  const fileId = await saveExamFile(solutions.ext, solutions.bytes);
+  return c.json({ fileId, fileName: solutions.name, answers: read?.answers ?? [], warnings: read?.warnings ?? [] });
+});
+
+const EXAM_TYPES: Record<string, string> = {
+  pdf: "application/pdf", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+app.get("/api/exams/files/:id", async (c) => {
+  const id = c.req.param("id");
+  const bytes = isExamFileId(id) ? await readExamFile(id) : null;
+  if (!bytes) return c.json({ error: "That exam file is gone. Upload it again." }, 404);
+  return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
+    "content-type": EXAM_TYPES[id.split(".").pop()!],
+    "x-content-type-options": "nosniff",
+    "cache-control": "no-store",
+  });
+});
+
+app.delete("/api/exams/files/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!isExamFileId(id)) return c.json({ error: "Unknown file." }, 400);
+  await deleteExamFile(id);
+  return c.json({ ok: true });
 });
 
 app.post("/api/syllabus/parse-url", async (c) => {

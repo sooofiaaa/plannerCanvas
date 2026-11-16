@@ -60,7 +60,7 @@ function Overview({ course, ws }: { course: Course; ws: Workspace }) {
       <div className="tiles four" data-color={course.color}>
         <div className="tile"><h3>Next deadline</h3><div className="big">{nextTask ? nextTask.title : "Nothing due"}</div>{nextTask && <div className="small">{relDue(nextTask.due!)}</div>}</div>
         <div className="tile"><h3>Next class</h3><div className="big">{nextSession ? nextSession.title : "Not scheduled"}</div>{nextSession && <div className="small">{fmtDay(nextSession.date!)}{nextSession.time ? `, ${nextSession.time}` : ""}{nextSession.location ? ` in ${nextSession.location}` : ""}</div>}</div>
-        <div className="tile"><h3>Exam</h3><div className="big">{exam ? fmtDay(exam) : "No date yet"}</div>{exam && <div className="small">{relDue(exam)}</div>}</div>
+        <div className="tile"><h3>Exam</h3><div className="big">{exam ? fmtDay(exam) : "No date yet"}</div>{exam && <div className="small">{relDue(exam)}</div>}<a className="small" href={`#/exams/for/${course.id}`}>Practise old exams</a></div>
         <div className="tile"><h3>Progress</h3><div className="big">{tasks.filter((t) => t.done).length} / {tasks.length} tasks</div><Meter value={tasks.filter((t) => t.done).length} max={tasks.length} label="Tasks done" /><div className="small">{readDone} / {course.readings.length} readings, {dueCards} card{dueCards === 1 ? "" : "s"} due</div></div>
       </div>
       <div className="tiles">

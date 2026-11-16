@@ -28,6 +28,7 @@ It's built for students at KTH, but works with any school that uses Canvas. Burr
 - **Calendar and tasks:** a month view, plus a task list grouped into Overdue, Today, Tomorrow, Next 7 days and Later.
 - **Notes:** a rich-text editor with math (LaTeX). Turn selected text into a flashcard.
 - **Flashcards:** spaced repetition, extra practice before an exam, a "hard ones" round, and cards drafted by Claude from your slides.
+- **Exam room:** practise old exams with a timer, mark each question right, partly or wrong, and see which topics you lose points on.
 - **Grades:** your weighted average, worked out the way KTH does it.
 - **Manage courses:** take a whole old term off your desk at once and restore it any time.
 
@@ -67,7 +68,7 @@ All three are set up in **Settings** inside the app. Each is optional.
 
 - **Canvas:** in Canvas, go to Account → Settings → New Access Token, then paste the token and your school's Canvas address into Burrow. Some schools turn off student tokens; see [Before sharing this with other students](#before-sharing-this-with-other-students).
 - **TimeEdit:** in TimeEdit, open your schedule, choose Subscribe (Prenumerera) and paste the link into Burrow. Classes go to the course with the same course code, and every Sync picks up moved or cancelled classes.
-- **Claude (syllabus reading and flashcards):** paste a key from [platform.claude.com](https://platform.claude.com). Without one, syllabus reading falls back to a basic pattern scan, and flashcards from a file aren't available. Using Claude is billed to your API account.
+- **Claude (syllabus reading, flashcards and old exams):** paste a key from [platform.claude.com](https://platform.claude.com). Without one, syllabus reading falls back to a basic pattern scan, and flashcards from a file aren't available. Using Claude is billed to your API account.
 
 Press **Sync** in the taskbar to fetch the latest from Canvas and TimeEdit.
 
@@ -82,6 +83,10 @@ Press **Sync** in the taskbar to fetch the latest from Canvas and TimeEdit.
 **Practising:** *Practice* reviews the cards that are due and schedules each one's next review. *Practice anyway* and *Hard ones* let you study ahead without changing that schedule. Flip a card with the space bar and grade it with keys 1 to 4. In *All cards*, the course buttons choose which courses' cards are listed.
 
 **Math:** write `$$x^2$$` for a formula inside a sentence and `$$$\int_0^1 x\,dx$$$` for a formula on its own line, in flashcards and notes alike.
+
+**Exam room:** add old exams under *Exam room* (PDF, DOCX, TXT or MD), along with the answer sheet if you have one. With a Claude API key, Claude lists the questions, their points, the course topic each one tests and each answer from the answer sheet, reusing the topic names from the course's earlier exams. Without a key you type them in, and you can also add an exam with no file. An answer sheet can be added later from the exam's page too. Questions and answers can contain math, written the same way as in flashcards.
+
+Then press *Practise*: pick the exam's own writing time, your own countdown or no limit. The exam stays on the left and the questions on the right, each scrolling on its own, and you can switch to the answer sheet when you check your work. The timer keeps running if you leave the page, like a real exam, and can be paused. Mark each question ✓ right, ~ partly or ✗ wrong (*Show answer* reveals its answer), then *Finish* for your score (weighted by points when the exam has them). *Where you lose points* groups every marked question by topic, hardest first, and notes when a topic is getting better or slipping. *Clear history* there deletes your finished runs, for all courses or the one picked in the course list, while keeping the exams themselves. A course's Overview links to its exams.
 
 **Grades:** pick a final grade and credits for finished courses on the Grades page (or a course's Overview). Burrow works out the weighted average KTH uses for exchange applications: total (grade × credits) ÷ total credits, with A = 5, B = 4.5, C = 4, D = 3.5, E = 3 and F or not completed = 0. Pass/fail and ungraded courses are left out, and × hides a course you don't want listed or counted. You can also add past courses that were never in Burrow. The result is an estimate; your international coordinator calculates the official one.
 
@@ -106,9 +111,9 @@ If you change `BURROW_API_PORT` for `npm run dev`, also change the proxy port in
 
 ## Your data and privacy
 
-- Everything is saved in the `.data` folder in the project: `workspace.json` holds your courses, notes, tasks and flashcards, and `secrets.json` holds your Canvas token, TimeEdit link and Claude key. Both files can only be read by your user account.
+- Everything is saved in the `.data` folder in the project: `workspace.json` holds your courses, notes, tasks, flashcards and exam results, `secrets.json` holds your Canvas token, TimeEdit link and Claude key, and `exams/` holds the old exams and answer sheets you've added. Only your user account can read them.
 - git ignores `.data`, so it is never committed or pushed.
-- **Back up:** Settings → *Download backup* saves your workspace as a JSON file. It doesn't include your tokens or keys. You can also copy the whole `.data` folder.
+- **Back up:** Settings → *Download backup* saves your workspace as a JSON file. It doesn't include your tokens, keys or exam files. To keep everything, copy the whole `.data` folder.
 - **Moving the project:** `.data` is a hidden folder, so Finder doesn't show it. Move it along with the rest of the project, or press Cmd+Shift+. in Finder to show hidden files.
 - The server only accepts requests from Burrow's own page on this computer.
 - Your Canvas results and teacher comments are saved in `workspace.json` like the rest of your study data. Canvas files are never saved; Burrow downloads one only when you make cards from it, and your Canvas token is only sent to your Canvas address, not to the file storage Canvas redirects downloads to.

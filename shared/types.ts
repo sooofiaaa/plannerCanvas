@@ -122,6 +122,53 @@ export interface Card {
   gradeCounts?: Partial<Record<Grade, number>>;
 }
 
+/** How a question went in a practice run. Unmarked questions aren't counted. */
+export type Mark = "right" | "partly" | "wrong";
+
+export interface ExamQuestion {
+  id: string;
+  /** As numbered on the exam, e.g. "3b". */
+  label: string;
+  /** A few words on what it asks, so you can find it without the paper. */
+  summary?: string;
+  /** The part of the course it tests. Exams of one course share topic names, which is what the overview groups by. */
+  topic: string;
+  points?: number;
+  /** The final answer from the answer sheet, with $$math$$, so a run can be checked question by question. */
+  answer?: string;
+}
+
+/** One practice run. The timer survives a reload: elapsed = elapsedMs + (now − runningSince). */
+export interface ExamAttempt {
+  id: string;
+  startedAt: string;
+  finishedAt?: string;
+  /** Absent for an untimed run. */
+  limitMinutes?: number;
+  elapsedMs: number;
+  /** Set while the timer runs, cleared while paused. */
+  runningSince?: string;
+  marks: Record<string, Mark>;
+}
+
+/** An old exam for practice. The file itself lives in .data/exams, not in the workspace. */
+export interface Exam {
+  id: string;
+  courseId: string;
+  title: string;
+  /** YYYY-MM-DD the exam was given, if known. */
+  date?: string;
+  durationMinutes?: number;
+  fileId?: string;
+  fileName?: string;
+  /** The answer sheet or worked solutions, stored like the exam file. */
+  solutionFileId?: string;
+  solutionFileName?: string;
+  questions: ExamQuestion[];
+  attempts: ExamAttempt[];
+  createdAt: string;
+}
+
 /** A course the student took off their desk, with everything that belonged to it, so it can be restored. */
 export interface RemovedCourse {
   course: Course;
@@ -131,6 +178,8 @@ export interface RemovedCourse {
   announcements: Announcement[];
   notes: Note[];
   cards: Card[];
+  /** Absent in courses removed before the exam room existed. */
+  exams?: Exam[];
 }
 
 export type Wallpaper = "strawberry" | "mint" | "lemon" | "lilac";
@@ -147,6 +196,8 @@ export interface Workspace {
   cards: Card[];
   /** Absent in workspaces saved before courses could be removed. */
   removed?: RemovedCourse[];
+  /** Old exams for practice. Absent in workspaces saved before the exam room existed. */
+  exams?: Exam[];
   /** Absent in workspaces saved before grades were added. */
   pastCourses?: PastCourse[];
   /** Course ids the student hid on the Grades page. Hidden courses aren't averaged. */

@@ -156,6 +156,7 @@ export function removeCourses(ws: Workspace, ids: string[], now: string): void {
       announcements: ws.announcements.filter((x) => x.courseId === course.id),
       notes: ws.notes.filter((x) => x.courseId === course.id),
       cards: ws.cards.filter((x) => x.courseId === course.id),
+      exams: (ws.exams ?? []).filter((x) => x.courseId === course.id),
     });
   }
   ws.courses = ws.courses.filter((c) => !gone.has(c.id));
@@ -164,6 +165,7 @@ export function removeCourses(ws: Workspace, ids: string[], now: string): void {
   ws.announcements = ws.announcements.filter((x) => !gone.has(x.courseId));
   ws.notes = ws.notes.filter((x) => !gone.has(x.courseId));
   ws.cards = ws.cards.filter((x) => !gone.has(x.courseId));
+  if (ws.exams) ws.exams = ws.exams.filter((x) => !gone.has(x.courseId));
 }
 
 /** Puts a removed course and its linked work back exactly as they were. */
@@ -177,6 +179,7 @@ export function restoreCourse(ws: Workspace, courseId: string): void {
   ws.announcements.push(...entry.announcements);
   ws.notes.push(...entry.notes);
   ws.cards.push(...entry.cards);
+  if (entry.exams?.length) (ws.exams ??= []).push(...entry.exams);
 }
 
 export interface SyllabusSelection {

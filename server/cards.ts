@@ -33,7 +33,7 @@ async function pdfPages(bytes: Uint8Array): Promise<number> {
   }
 }
 
-async function documentFor(kind: FileKind, bytes: Uint8Array, warnings: string[]): Promise<Anthropic.Beta.BetaContentBlockParam> {
+export async function documentFor(kind: FileKind, bytes: Uint8Array, warnings: string[]): Promise<Anthropic.Beta.BetaContentBlockParam> {
   if (kind === "pdf" && (await pdfPages(bytes)) <= MAX_PDF_PAGES) {
     return { type: "document", source: { type: "base64", media_type: "application/pdf", data: Buffer.from(bytes).toString("base64") } };
   }

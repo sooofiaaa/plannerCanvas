@@ -60,3 +60,13 @@ describe("quickScan", () => {
     expect(out.deliverables[0]).toMatchObject({ title: "Tentamen", kind: "exam", due: "2026-03-14" });
   });
 });
+
+describe("exam files", () => {
+  it("only accepts file names the server made", async () => {
+    const { isExamFileId } = await import("./storage");
+    expect(isExamFileId("0f8fad5b-d9cb-469f-a165-70867728950e.pdf")).toBe(true);
+    for (const bad of ["../secrets.json", "0f8fad5b-d9cb-469f-a165-70867728950e.pdf/../x", "workspace.json", "0f8fad5b-d9cb-469f-a165-70867728950e.exe"]) {
+      expect(isExamFileId(bad)).toBe(false);
+    }
+  });
+});
