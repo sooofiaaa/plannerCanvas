@@ -22,7 +22,7 @@ It's built for students at KTH, but works with any school that uses Canvas. Burr
 - **Desktop:** a greeting with what's due, this week at a glance, your courses, flashcards waiting for review and the latest announcements.
 - **Courses:** every course has the same tabs: Overview, Schedule, Deadlines, Readings, Files, Grading, Notes, Flashcards and Announcements.
 - **Canvas sync:** courses, assignments with due dates, your results and teacher feedback, and announcements. Burrow only reads from Canvas and never changes anything there.
-- **Canvas files:** browse a course's files and make flashcards from lecture slides without downloading them yourself.
+- **Canvas files:** browse a course's files, wherever the teacher keeps them (Files, Modules, Pages or the course overview), and make flashcards from lecture slides without downloading them yourself.
 - **TimeEdit sync:** lectures, exercises, labs and exams, with times and rooms, matched to courses by course code.
 - **Syllabus reading:** upload a syllabus or kurs-PM (PDF, DOCX, TXT or MD), give a link to it, or paste its text. Burrow fills in the schedule, deadlines, readings and grading.
 - **Calendar and tasks:** a month view, plus a task list grouped into Overdue, Today, Tomorrow, Next 7 days and Later.
@@ -76,7 +76,7 @@ Press **Sync** in the taskbar to fetch the latest from Canvas and TimeEdit.
 
 **Flashcards from a file:** on the Flashcards page or a course's Flashcards tab, choose *Make cards from a file* and upload lecture slides or notes (PDF, DOCX, TXT or MD, up to 20 MB). Claude drafts the cards, with math where it fits, and you tick, edit or drop each one before it's added. Needs a Claude API key. PowerPoint files need to be saved as PDF first.
 
-**Flashcards from Canvas:** a course's Files tab lists its PDFs and Word files from Canvas, newest first. *Make cards* downloads the file and drafts cards from it the same way. Some teachers turn off Files or only put slides in Modules; then download the file from Canvas and use *Make cards from a file*. PowerPoint files need to be saved as PDF first.
+**Flashcards from Canvas:** a course's Files tab lists its PDFs and Word files from Canvas, from the course's Files, its Modules, and links on its overview (front page), syllabus and other pages, since many teachers turn Files off and put slides there instead. Pick *Newest first* or *By section* to see them grouped the way the course is laid out: a page in a module is shown as a smaller heading inside that module, and other pages get their own heading. In *Newest first*, each file says where it's linked, like "Vecka 2 › Övningar". Sections and pages fold open and shut and show how many files they hold. With more than three, they start shut; *Open all* opens every one, and Burrow remembers which you left open in each course. When a course hides its list of pages, Burrow reads the pages its modules link to, up to 40. *Make cards* downloads the file and drafts cards from it the same way. If a course has neither, download the file from Canvas and use *Make cards from a file*. PowerPoint files need to be saved as PDF first.
 
 **Results and feedback:** each Canvas sync fetches your scores, grades and teacher comments once they're published. They appear on the course's Grading tab under *Your results*, and as a green chip in the task list. After a sync, Burrow tells you how many new results arrived.
 
@@ -127,7 +127,7 @@ If you change `BURROW_API_PORT` for `npm run dev`, also change the proxy port in
 | The taskbar says "Not saved!" with a Reload button | Burrow is open in another tab that saved newer work. Reload this tab. |
 | The taskbar says "Not saved!" with Try again | The server stopped. Start it again, then press Try again. |
 | Canvas rejects the token | Tokens can expire or be removed. Make a new one in Canvas and connect again. |
-| "Canvas won't list the files in this course" | The teacher has turned off Files for students. Download the file from Canvas instead and use *Make cards from a file*. |
+| "Canvas won't list the files in this course, and none are linked in its modules, pages, overview or syllabus" | The teacher has turned off Files and links no files elsewhere, or keeps them on another site. Download the file from Canvas instead and use *Make cards from a file*. |
 | TimeEdit classes don't show up | The course in Burrow needs the same course code as in TimeEdit, such as SF1624. |
 | `EADDRINUSE` for port 8787, or the page opens on 5174 | Burrow is already running in another terminal. Stop that one first, or use the one that's running. |
 | Sample courses came back | `.data` is missing. Restore it from your backup or from where the project was before. |

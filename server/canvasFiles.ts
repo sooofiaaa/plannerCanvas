@@ -1,5 +1,5 @@
 import type { CanvasFile } from "../shared/types";
-import { assertPublicHost, baseUrl, CanvasError, getAll, request } from "./canvas";
+import { assertPublicHost, baseUrl, CanvasError, getAll, htmlToText, request } from "./canvas";
 import { fileKind, MAX_UPLOAD_BYTES, SyllabusError } from "./syllabus";
 import { readCapped } from "./webpage";
 
@@ -8,26 +8,171 @@ interface RawFile {
   url?: string; locked_for_user?: boolean; hidden_for_user?: boolean;
 }
 
-const NO_FILES = "Canvas won't list the files in this course. The teacher may have turned off Files, or put them in Modules. Download the file from Canvas and use Make cards from a file instead.";
+interface RawModule { id: number; name: string; items?: RawItem[] }
+interface RawItem { type: string; title: string; content_id?: number; page_url?: string }
+interface RawPage { url: string; title: string; body?: string | null; front_page?: boolean }
+
+/** Pages read one by one when Canvas won't list them with their text. Keeps a big course quick. */
+const MAX_PAGE_READS = 40;
+
+const NO_FILES = "Canvas won't list the files in this course, and none are linked in its modules, pages, overview or syllabus. Download the file from Canvas and use Make cards from a file instead.";
 const MAX_REDIRECTS = 5;
 
-/** Newest first, so this week's slides are at the top. */
-export async function listCourseFiles(domain: string, token: string, courseId: number): Promise<CanvasFile[]> {
-  const { origin, dev } = baseUrl(domain);
-  if (!dev) await assertPublicHost(domain);
-  let raw: RawFile[];
+/** Canvas answers this way when the teacher has turned a tab off, or it's hidden for students. */
+const denied = (err: unknown) => err instanceof CanvasError && (err.status === 403 || /\(404\)/.test(err.message));
+
+const toFile = (f: RawFile, place?: Pick<Placed, "module" | "page">): CanvasFile => ({
+  id: f.id, name: f.display_name, size: f.size, contentType: f["content-type"] ?? "",
+  updatedAt: f.updated_at, available: !f.locked_for_user && Boolean(f.url), module: place?.module, page: place?.page,
+});
+
+interface Placed { id: number; title: string; module: string; page?: string }
+
+/** Canvas links a file as /courses/1/files/2, /files/2 or /api/v1/courses/1/files/2, with or without the host. */
+const FILE_LINK = /\/(?:api\/v1\/)?(?:courses\/(\d+)\/)?files\/(\d+)(?![\d])/;
+
+/** The files a page links to, in page order. Links to other courses' files are left out. */
+export function linkedFiles(html: string, courseId: number): { id: number; title: string }[] {
+  const out: { id: number; title: string }[] = [];
+  for (const [, attrs, inner] of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+    const hit = attrs.match(FILE_LINK);
+    if (!hit || (hit[1] && Number(hit[1]) !== courseId)) continue;
+    const id = Number(hit[2]);
+    if (out.some((f) => f.id === id)) continue;
+    const title = htmlToText(inner).replace(/\s+/g, " ").trim() || attrs.match(/\btitle\s*=\s*["']([^"']+)/i)?.[1] || `File ${id}`;
+    out.push({ id, title: title.slice(0, 200) });
+  }
+  return out;
+}
+
+/** Files linked on the course's front page and syllabus page, which some teachers use instead of Files. */
+async function overviewFiles(origin: string, token: string, courseId: number): Promise<Placed[]> {
+  const read = async <T>(path: string, pick: (x: T) => string | null | undefined) => {
+    try {
+      return pick((await (await request(`${origin}${path}`, token)).json()) as T) ?? "";
+    } catch (err) {
+      if (denied(err)) return "";
+      throw err;
+    }
+  };
+  const [front, syllabus] = await Promise.all([
+    read<{ body?: string | null }>(`/api/v1/courses/${courseId}/front_page`, (p) => p.body),
+    read<{ syllabus_body?: string | null }>(`/api/v1/courses/${courseId}?include[]=syllabus_body`, (c) => c.syllabus_body),
+  ]);
+  return [
+    ...linkedFiles(front, courseId).map((f) => ({ ...f, module: "Course overview" })),
+    ...linkedFiles(syllabus, courseId).map((f) => ({ ...f, module: "Syllabus" })),
+  ];
+}
+
+/** The course's modules with their items, in course order, or null when Modules is closed. */
+async function courseModules(origin: string, token: string, courseId: number) {
+  let modules: RawModule[];
   try {
-    raw = await getAll<RawFile>(origin, `/api/v1/courses/${courseId}/files?per_page=100&sort=updated_at&order=desc`, token);
+    modules = await getAll<RawModule>(origin, `/api/v1/courses/${courseId}/modules?include[]=items&per_page=100`, token);
   } catch (err) {
-    if (err instanceof CanvasError && (err.status === 403 || /\(404\)/.test(err.message))) throw new CanvasError(NO_FILES, 403);
+    if (denied(err)) return null;
     throw err;
   }
-  return raw
-    .filter((f) => !f.hidden_for_user)
-    .map((f) => ({
-      id: f.id, name: f.display_name, size: f.size, contentType: f["content-type"] ?? "",
-      updatedAt: f.updated_at, available: !f.locked_for_user && Boolean(f.url),
-    }));
+  return Promise.all(modules.map(async (m) => ({
+    name: m.name,
+    // Canvas leaves out the items of a module with very many; those are fetched on their own.
+    items: m.items ?? await getAll<RawItem>(origin, `/api/v1/courses/${courseId}/modules/${m.id}/items?per_page=100`, token).catch(() => []),
+  })));
+}
+
+/**
+ * The course's pages with their text. When the Pages list is closed, or comes without text,
+ * the pages that modules link to are read one at a time instead, up to a limit.
+ */
+async function coursePages(origin: string, token: string, courseId: number, inModules: string[]): Promise<RawPage[]> {
+  let pages: RawPage[] = [];
+  try {
+    pages = await getAll<RawPage>(origin, `/api/v1/courses/${courseId}/pages?include[]=body&per_page=100`, token);
+  } catch (err) {
+    if (!denied(err)) throw err;
+  }
+  const known = new Set(pages.map((p) => p.url));
+  const missing = [...new Set([...inModules.filter((u) => !known.has(u)), ...pages.filter((p) => p.body === undefined).map((p) => p.url)])];
+  const read = await inBatches(missing.slice(0, MAX_PAGE_READS), 6, async (url) => {
+    try {
+      return (await (await request(`${origin}/api/v1/courses/${courseId}/pages/${encodeURIComponent(url)}`, token)).json()) as RawPage;
+    } catch (err) {
+      if (denied(err)) return null;
+      throw err;
+    }
+  });
+  const byUrl = new Map(pages.map((p) => [p.url, p]));
+  for (const p of read) if (p) byUrl.set(p.url, p);
+  return [...byUrl.values()];
+}
+
+/**
+ * Files placed in modules or linked from pages, in course order. A page in a module counts as part
+ * of that module; other pages are listed under their own title. The front page is the overview, so it's skipped here.
+ */
+async function placedFiles(origin: string, token: string, courseId: number): Promise<Placed[]> {
+  const modules = await courseModules(origin, token, courseId) ?? [];
+  const pages = await coursePages(origin, token, courseId, modules.flatMap((m) => m.items.flatMap((it) => it.type === "Page" && it.page_url ? [it.page_url] : [])));
+  const byUrl = new Map(pages.map((p) => [p.url, p]));
+  const out: Placed[] = [];
+  const used = new Set<string>();
+  for (const m of modules) {
+    for (const it of m.items) {
+      if (it.type === "File" && it.content_id) out.push({ id: it.content_id, title: it.title, module: m.name });
+      const page = it.type === "Page" && it.page_url ? byUrl.get(it.page_url) : undefined;
+      if (page) {
+        used.add(page.url);
+        out.push(...linkedFiles(page.body ?? "", courseId).map((f) => ({ ...f, module: m.name, page: page.title })));
+      }
+    }
+  }
+  for (const page of pages) {
+    if (page.front_page || used.has(page.url)) continue;
+    out.push(...linkedFiles(page.body ?? "", courseId).map((f) => ({ ...f, module: page.title })));
+  }
+  return out;
+}
+
+/** Runs a few at a time, so a course with many module files doesn't flood Canvas. */
+async function inBatches<T, R>(list: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < list.length; i += size) out.push(...await Promise.all(list.slice(i, i + size).map(fn)));
+  return out;
+}
+
+/**
+ * The course's files from the Files tab, newest first, followed by files that are only linked from
+ * the overview, the syllabus, Modules or Pages. Many teachers turn Files off and put slides there instead.
+ */
+export async function listCourseFiles(
+  domain: string, token: string, courseId: number,
+): Promise<{ files: CanvasFile[]; modules: string[] }> {
+  const { origin, dev } = baseUrl(domain);
+  if (!dev) await assertPublicHost(domain);
+  const [raw, overview, elsewhere] = await Promise.all([
+    getAll<RawFile>(origin, `/api/v1/courses/${courseId}/files?per_page=100&sort=updated_at&order=desc`, token)
+      .catch((err) => { if (denied(err)) return null; throw err; }),
+    overviewFiles(origin, token, courseId),
+    placedFiles(origin, token, courseId),
+  ]);
+  // A file linked in several places is shown where it comes first: overview, syllabus, modules, then other pages.
+  const placed = [...overview, ...elsewhere].filter((f, i, all) => all.findIndex((x) => x.id === f.id) === i);
+  if (!raw && !placed.length) throw new CanvasError(NO_FILES, 403);
+
+  const placeOf = new Map(placed.map((m) => [m.id, m]));
+  const files = (raw ?? []).filter((f) => !f.hidden_for_user).map((f) => toFile(f, placeOf.get(f.id)));
+  const listed = new Set((raw ?? []).map((f) => f.id));
+  const extra = await inBatches(placed.filter((m) => !listed.has(m.id)), 6, async (m) => {
+    try {
+      const meta = (await (await request(`${origin}/api/v1/courses/${courseId}/files/${m.id}`, token)).json()) as RawFile;
+      return toFile(meta, m);
+    } catch (err) {
+      if (err instanceof CanvasError && err.status === 401) throw err;
+      return { id: m.id, name: m.title, size: 0, contentType: "", available: false, module: m.module, page: m.page };
+    }
+  });
+  return { files: [...files, ...extra], modules: [...new Set(placed.map((m) => m.module))] };
 }
 
 /**

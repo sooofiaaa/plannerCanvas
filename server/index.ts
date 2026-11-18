@@ -88,7 +88,7 @@ app.get("/api/canvas/courses/:id/files", async (c) => {
   if (!canvas) return c.json({ error: "Connect Canvas in Settings first." }, 400);
   const id = canvasId(c.req.param("id"));
   if (id === null) return c.json({ error: "Unknown course." }, 400);
-  return c.json({ files: await listCourseFiles(canvas.domain, canvas.token, id) });
+  return c.json(await listCourseFiles(canvas.domain, canvas.token, id));
 });
 
 app.post("/api/timeedit/connect", async (c) => {

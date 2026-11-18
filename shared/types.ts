@@ -252,6 +252,10 @@ export interface CanvasFile {
   updatedAt?: string;
   /** False when the teacher has locked it, e.g. until a date. */
   available: boolean;
+  /** Where in the course it's linked: a module's name, a page's title, "Course overview" or "Syllabus". */
+  module?: string;
+  /** The page it's linked from, when that page sits in the module above. */
+  page?: string;
 }
 export interface CanvasAnnouncement {
   canvasId: number;
