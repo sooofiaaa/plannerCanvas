@@ -33,12 +33,12 @@ export function CardsFromFile({ courseId, canvasFile, focus: initialFocus, onClo
   // Drafted cards cost a Claude call, so closing the review asks first.
   const close = () => (stage.name === "review" ? setLeaving(true) : onClose());
 
-  async function make(file: File | CanvasFileRef, amount: CardAmount, focus: string) {
+  async function make(file: File | CanvasFileRef, amount: CardAmount, focus: string, images: boolean) {
     const { exams, cards } = useStore.getState().ws;
     const topics = courseTopics(exams ?? [], course, cards);
     const request = !(file instanceof File)
       ? () => api<CardDraftResult>("/api/cards/from-canvas", {
-        method: "POST", json: { courseId: file.courseCanvasId, fileId: file.id, amount, focus, topics },
+        method: "POST", json: { courseId: file.courseCanvasId, fileId: file.id, amount, focus, topics, images },
       })
       : () => {
         const form = new FormData();
@@ -46,6 +46,7 @@ export function CardsFromFile({ courseId, canvasFile, focus: initialFocus, onClo
         form.append("amount", amount);
         form.append("focus", focus);
         form.append("topics", JSON.stringify(topics));
+        if (images) form.append("images", "1");
         return api<CardDraftResult>("/api/cards/from-file", { method: "POST", body: form });
       };
     setStage({ name: "reading", fileName: file.name });
@@ -82,7 +83,7 @@ export function CardsFromFile({ courseId, canvasFile, focus: initialFocus, onClo
 
 function Choose({ error, course, setCourse, canvasFile: given, initialFocus, onMake }: {
   error?: string; course: string; setCourse?: (id: string) => void; canvasFile?: CanvasFileRef; initialFocus?: string;
-  onMake: (f: File | CanvasFileRef, amount: CardAmount, focus: string) => void;
+  onMake: (f: File | CanvasFileRef, amount: CardAmount, focus: string, images: boolean) => void;
 }) {
   const aiReady = useStore((s) => s.status?.ai.configured);
   const hasCourses = useStore((s) => s.ws.courses.length > 0);
@@ -93,6 +94,8 @@ function Choose({ error, course, setCourse, canvasFile: given, initialFocus, onM
   const canvasFile = given ?? picked;
   const [amount, setAmount] = useState<CardAmount>("some");
   const [focus, setFocus] = useState(initialFocus ?? "");
+  const [images, setImages] = useState(false);
+  const name = (file ?? canvasFile)?.name ?? "";
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const onDrop = (e: DragEvent) => {
@@ -120,7 +123,7 @@ function Choose({ error, course, setCourse, canvasFile: given, initialFocus, onM
   }
 
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); const f = file ?? canvasFile; if (f && course) onMake(f, amount, focus); }}>
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); const f = file ?? canvasFile; if (f && course) onMake(f, amount, focus, images); }}>
       {canvasFile ? (
         <div className="warn" style={{ backgroundColor: "var(--face)" }}>
           <strong>{canvasFile.name}</strong>
@@ -150,6 +153,12 @@ function Choose({ error, course, setCourse, canvasFile: given, initialFocus, onM
       <Field label="Focus on (optional)" hint="For example: only chapter 3, or definitions and theorems.">
         <input value={focus} onChange={(e) => setFocus(e.target.value)} maxLength={500} />
       </Field>
+      {(!name || /\.pdf$/i.test(name)) && (
+        <label className="row small">
+          <input type="checkbox" className="pix-check" checked={images} onChange={(e) => setImages(e.target.checked)} />
+          <span>Let Claude see the slides as pictures, for formulas, diagrams or handwriting. Costs a lot more; without it, Burrow sends only the text, unless the slides are mostly pictures.</span>
+        </label>
+      )}
       {error && <div className="err" role="alert">{error}</div>}
       <div className="row between">
         <span className="small muted">You'll check every card before it's added. PowerPoint files: save them as PDF first.</span>
@@ -216,6 +225,9 @@ function Review({ result, courseId, backLabel, onBack, onClose }: {
           <Btn onClick={() => setPicked(cards.map(() => false))}>Untick all</Btn>
         </span>
       </div>
+      {result.readAs === "text" && (
+        <p className="small muted">Burrow sent only the text of this PDF to keep the cost down. If formulas or diagrams came out wrong, go back and tick "Let Claude see the slides as pictures".</p>
+      )}
       {result.warnings.length > 0 && <div className="warn"><ul>{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>}
       <ul className="drafts">
         {cards.map((c, i) => (

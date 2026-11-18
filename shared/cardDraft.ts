@@ -17,7 +17,11 @@ export const CARD_AMOUNTS = { few: 10, some: 20, many: 40 } as const;
 export type CardAmount = keyof typeof CARD_AMOUNTS;
 
 export interface DraftCard { front: string; back: string; topic?: string; duplicate: boolean }
-export interface CardDraftResult { fileName: string; cards: DraftCard[]; warnings: string[] }
+export interface CardDraftResult {
+  fileName: string; cards: DraftCard[]; warnings: string[];
+  /** How a PDF was read: as its text (cheaper) or as pages Claude could see. */
+  readAs?: "text" | "pages";
+}
 
 const MAX_CARDS = 80;
 

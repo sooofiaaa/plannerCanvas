@@ -139,12 +139,13 @@ app.post("/api/cards/from-file", async (c) => {
   const amount = form.amount === "few" || form.amount === "many" ? form.amount : "some";
   const focus = typeof form.focus === "string" ? form.focus : undefined;
   const topics = jsonList(form.topics).filter((t): t is string => typeof t === "string");
+  const images = form.images === "1";
   const { anthropicKey } = await loadSecrets();
-  return c.json(await draftCards(file.name, new Uint8Array(await file.arrayBuffer()), anthropicKey ?? process.env.ANTHROPIC_API_KEY, { amount, focus, topics }));
+  return c.json(await draftCards(file.name, new Uint8Array(await file.arrayBuffer()), anthropicKey ?? process.env.ANTHROPIC_API_KEY, { amount, focus, topics, images }));
 });
 
 app.post("/api/cards/from-canvas", async (c) => {
-  const body = await c.req.json<{ courseId?: unknown; fileId?: unknown; amount?: unknown; focus?: unknown; topics?: unknown }>();
+  const body = await c.req.json<{ courseId?: unknown; fileId?: unknown; amount?: unknown; focus?: unknown; topics?: unknown; images?: unknown }>();
   const { canvas, anthropicKey } = await loadSecrets();
   if (!canvas) return c.json({ error: "Connect Canvas in Settings first." }, 400);
   const courseId = canvasId(body.courseId);
@@ -156,7 +157,7 @@ app.post("/api/cards/from-canvas", async (c) => {
   const focus = typeof body.focus === "string" ? body.focus : undefined;
   const file = await downloadCourseFile(canvas.domain, canvas.token, courseId, fileId);
   const topics = Array.isArray(body.topics) ? body.topics.filter((t): t is string => typeof t === "string") : [];
-  return c.json(await draftCards(file.name, file.bytes, key, { amount, focus, topics }));
+  return c.json(await draftCards(file.name, file.bytes, key, { amount, focus, topics, images: body.images === true }));
 });
 
 /** Checks an uploaded exam or answer sheet. Throws a friendly error for files Burrow can't read. */

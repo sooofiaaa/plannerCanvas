@@ -76,6 +76,8 @@ Press **Sync** in the taskbar to fetch the latest from Canvas and TimeEdit.
 
 **Flashcards from a file:** on the Flashcards page or a course's Flashcards tab, choose *Make cards from a file* and upload lecture slides or notes (PDF, DOCX, TXT or MD, up to 20 MB). Claude drafts the cards, with math where it fits, and gives each a topic, reusing the topics from the course's old exams and cards. You tick, edit or drop each one before it's added, and closing the window asks before throwing the drafts away. For a course from Canvas, *Choose from Canvas* picks the slides from the course's files instead. Needs a Claude API key. PowerPoint files need to be saved as PDF first.
 
+To keep the cost down, Burrow sends only the text of a PDF when the slides are mostly text, and uses a cheaper model with short thinking for cards. Slides that are mostly pictures or scans are sent as pages, so Claude can see them. For formulas, diagrams or handwriting that don't come through as text, tick *Let Claude see the slides as pictures*; it costs a lot more.
+
 **Flashcards from Canvas:** a course's Files tab lists its PDFs and Word files from Canvas, from the course's Files, its Modules, and links on its overview (front page), syllabus and other pages, since many teachers turn Files off and put slides there instead. Burrow remembers each course's list while it runs, so opening a course again is instant; a list older than ten minutes is shown right away and checked against Canvas in the background, and *Refresh* asks Canvas straight away. Pick *Newest first* or *By section* to see them grouped the way the course is laid out: a page in a module is shown as a smaller heading inside that module, and other pages get their own heading. In *Newest first*, each file says where it's linked, like "Vecka 2 › Övningar". Sections and pages fold open and shut and show how many files they hold. With more than three, they start shut; *Open all* opens every one, and Burrow remembers which you left open in each course. When a course hides its list of pages, Burrow reads the pages its modules link to, up to 40. *Make cards* downloads the file and drafts cards from it the same way. If a course has neither, download the file from Canvas and use *Make cards from a file*. PowerPoint files need to be saved as PDF first.
 
 **Results and feedback:** each Canvas sync fetches your scores, grades and teacher comments once they're published. They appear on the course's Grading tab under *Your results*, and as a green chip in the task list. After a sync, Burrow tells you how many new results arrived.
@@ -100,7 +102,8 @@ Burrow works without any settings. These environment variables change its defaul
 | --- | --- | --- |
 | `BURROW_API_PORT` | `8787` | Port of the local API server. |
 | `BURROW_DATA_DIR` | `.data` | Folder where your workspace and tokens are saved. |
-| `BURROW_MODEL` | `claude-opus-5-5` | Claude model used for syllabi and flashcards. |
+| `BURROW_MODEL` | `claude-opus-5-5` | Claude model used for syllabi and old exams. |
+| `BURROW_CARDS_MODEL` | `claude-sonnet-5-5` | Claude model used for flashcards, a cheaper one since writing cards is a simpler job. |
 | `ANTHROPIC_API_KEY` | none | Claude API key to use when none is saved in Settings. |
 
 For example:
