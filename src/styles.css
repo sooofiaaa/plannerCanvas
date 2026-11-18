@@ -620,6 +620,13 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
 .topic-row:last-child { border-bottom: 0; }
 .topic-name { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .topic-nums { grid-column: 2; }
+.topic-cards { grid-column: 2; justify-self: start; }
+.chip-topic { background: var(--face); cursor: pointer; }
+.chip-empty { border-style: dashed; opacity: .75; }
+.topic-input { width: 16ch; padding: 2px 6px; font-size: 14px; }
+.card-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-tools input[type="search"] { flex: 1 1 18ch; min-width: 0; }
+.card-tools select { width: auto; flex: 0 1 auto; min-width: 0; }
 .topic-bar { display: flex; height: 14px; border: 2px solid var(--ink); background: #fff; }
 .topic-bar i { display: block; min-width: 0; }
 .b-right { background: var(--green, #a9e5a0); }
@@ -686,4 +693,5 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
 @media (max-width: 480px) {
   .topic-row { grid-template-columns: 1fr; }
   .topic-nums { grid-column: 1; }
+  .topic-cards { grid-column: 1; }
 }

@@ -5,7 +5,8 @@ import { byDateTime, dayOf, fmtDay, fmtDue, notOver, relDue, today, upcomingTask
 import { createNote, go, removeFromDesk, useStore } from "../store";
 import { Critter } from "../ui/Pixel";
 import { Btn, Empty, Meter, resultLabel, TaskRow, Win } from "../ui/kit";
-import { AddCardForm, CardList, MasteryBar } from "./CardsView";
+import { cardTopics } from "../../shared/exams";
+import { AddCardForm, CardList, MasteryBar, topicPracticeHref } from "./CardsView";
 import { GradeSelect } from "./GradesView";
 import { CanvasFilesTab } from "./CanvasFiles";
 import { CardsFromFile } from "./CardsFromFile";
@@ -241,11 +242,21 @@ export function CourseView({ courseId, tab = "overview" }: { courseId?: string; 
                   {cards.some(isStruggling) && <a className="btn" href={`#/practice/${course.id}/hard`}>Practice hard ones ({cards.filter(isStruggling).length})</a>}
                   <a className="btn" href={`#/practice/${course.id}/extra`}>Practice all cards</a>
                 </div>
+                {cardTopics(cards).length > 0 && (
+                  <div className="card-filter" aria-label="Practise a topic">
+                    <span className="small">Practise a topic:</span>
+                    {cardTopics(cards).map((t) => (
+                      <a key={t.topic} className="task-course" data-color={course.color} href={topicPracticeHref(course.id, t.topic)}>
+                        <span>{t.topic}</span><span className="muted">{t.count}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
               </>
             )}
             <div><Btn icon="upload" onClick={() => setCardsFromFile(true)}>Make cards from a file</Btn></div>
             <AddCardForm fixedCourse={course.id} />
-            <CardList cards={cards} />
+            <CardList cards={cards} scope={course.id} />
           </div>
         )}
         {active === "news" && (news.length

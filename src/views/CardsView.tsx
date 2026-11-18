@@ -3,13 +3,14 @@ import {
   intervalLabel, isDue, isStruggling, MASTERY_ORDER, masteryCounts, masteryOf, recordGrade, schedule,
   type Grade, type Mastery,
 } from "../../shared/srs";
+import { cardTopics, sameTopic } from "../../shared/exams";
 import type { Card } from "../../shared/types";
 import { fmtDay, today } from "../lib/dates";
 import { createCard, useStore } from "../store";
 import { Critter } from "../ui/Pixel";
 import { MathText } from "../ui/MathText";
 import { Btn, CourseSelect, CourseTag, Empty, Field, Meter, Win } from "../ui/kit";
-import { CardField } from "./CardField";
+import { CardField, TopicInput } from "./CardField";
 import { CardsFromFile } from "./CardsFromFile";
 
 const MASTERY_LABEL: Record<Mastery, string> = { easy: "Easy", good: "Good", hard: "Hard", again: "Again", new: "Not practised" };
@@ -39,6 +40,7 @@ export function AddCardForm({ fixedCourse }: { fixedCourse?: string }) {
   const courses = useStore((s) => s.ws.courses);
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
+  const [topic, setTopic] = useState("");
   const [courseState, setCourse] = useState("");
   const courseId = fixedCourse ?? (courseState || courses[0]?.id || "");
   if (courses.length === 0) return null;
@@ -46,27 +48,74 @@ export function AddCardForm({ fixedCourse }: { fixedCourse?: string }) {
     <form className="form-grid" onSubmit={(e) => {
       e.preventDefault();
       if (!front.trim() || !back.trim()) return;
-      createCard({ courseId, front: front.trim(), back: back.trim() }, today());
+      createCard({ courseId, front: front.trim(), back: back.trim(), topic: topic.trim() || undefined }, today());
       setFront(""); setBack("");
     }}>
       <CardField label="Question" value={front} onChange={setFront} />
       <CardField label="Answer" value={back} onChange={setBack} />
       {!fixedCourse && <Field label="Course"><CourseSelect value={courseId} onChange={setCourse} /></Field>}
+      <Field label="Topic (optional)"><TopicInput courseId={courseId} value={topic} onChange={setTopic} placeholder="e.g. Eigenvalues" /></Field>
       <Btn type="submit" icon="plus" variant="primary" disabled={!front.trim() || !back.trim()}>Add card</Btn>
     </form>
   );
 }
 
-export function CardList({ cards, showCourse }: { cards: Card[]; showCourse?: boolean }) {
+/** The card's topic as a chip. Click it to change the topic; an empty box removes it. */
+function TopicChip({ card }: { card: Card }) {
+  const update = useStore((s) => s.update);
+  const [value, setValue] = useState<string | null>(null);
+  if (value === null) {
+    return (
+      <button type="button" className={`chip chip-topic ${card.topic ? "" : "chip-empty"}`} title="Change the topic" onClick={() => setValue(card.topic ?? "")}>
+        {card.topic || "+ topic"}
+      </button>
+    );
+  }
+  const save = () => {
+    const topic = value.trim() || undefined;
+    if (topic !== card.topic) update((d) => { const c = d.cards.find((x) => x.id === card.id); if (c) c.topic = topic; });
+    setValue(null);
+  };
+  return (
+    <TopicInput
+      courseId={card.courseId} value={value} onChange={setValue} autoFocus aria-label="Topic" className="topic-input"
+      onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } if (e.key === "Escape") setValue(null); }}
+    />
+  );
+}
+
+type CardSort = "due" | "newest" | "hardest";
+const SORTS: Record<CardSort, string> = { due: "Due soonest", newest: "Newest first", hardest: "Hardest first" };
+/** Lower is harder: cards you last got wrong, then hard ones, then unpractised ones. */
+const HARDNESS: Record<Mastery, number> = { again: 0, hard: 1, new: 2, good: 3, easy: 4 };
+const NO_TOPIC = "\u0000none";
+
+/**
+ * Every card with search, sorting and a topic filter, so a big deck stays easy to work through.
+ * scope is the course id, or "all" on the Flashcards page, and is used for "Practise these".
+ */
+export function CardList({ cards, showCourse, scope }: { cards: Card[]; showCourse?: boolean; scope: string }) {
   const ws = useStore((s) => s.ws);
   const update = useStore((s) => s.update);
   const [hardOnly, setHardOnly] = useState(false);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<CardSort>("due");
+  const [topic, setTopic] = useState("");
   if (cards.length === 0) return <Empty><strong>No cards yet</strong>Add one above, or select text in a note and press "Make card".</Empty>;
   // The course filter only applies to the mixed list on the Flashcards page.
   const hiddenCourses = new Set(showCourse ? ws.prefs.hiddenCardCourses ?? [] : []);
   const visible = cards.filter((c) => !hiddenCourses.has(c.courseId));
   const hardCount = visible.filter(isStruggling).length;
-  const shown = hardOnly ? visible.filter(isStruggling) : visible;
+  const topics = cardTopics(visible);
+  const pickedTopic = topic === NO_TOPIC || topics.some((t) => t.topic === topic) ? topic : "";
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = visible
+    .filter((c) => !hardOnly || isStruggling(c))
+    .filter((c) => !pickedTopic || (pickedTopic === NO_TOPIC ? !c.topic?.trim() : sameTopic(c.topic, pickedTopic)))
+    .filter((c) => words.every((w) => `${c.front} ${c.back} ${c.topic ?? ""}`.toLowerCase().includes(w)))
+    .sort((a, b) => sort === "due" ? a.due.localeCompare(b.due)
+      : sort === "newest" ? b.createdAt.localeCompare(a.createdAt)
+      : HARDNESS[masteryOf(a)] - HARDNESS[masteryOf(b)] || b.lapses - a.lapses);
   const decks = showCourse ? ws.courses.filter((course) => cards.some((c) => c.courseId === course.id)) : [];
   const toggleCourse = (id: string) => update((d) => {
     const ids = d.prefs.hiddenCardCourses ?? [];
@@ -92,13 +141,32 @@ export function CardList({ cards, showCourse }: { cards: Card[]; showCourse?: bo
           )}
         </div>
       )}
-      {hardCount > 0 && (
-        <label className="row small">
-          <input type="checkbox" className="pix-check" checked={hardOnly} onChange={(e) => setHardOnly(e.target.checked)} />
-          <span>Only show cards you found hard ({hardCount})</span>
-        </label>
-      )}
-      {shown.length === 0 && <p className="muted small">No cards to show. Pick a course above to see its cards.</p>}
+      <div className="card-tools">
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search questions, answers and topics" aria-label="Search cards" />
+        {topics.length > 0 && (
+          <select value={pickedTopic} onChange={(e) => setTopic(e.target.value)} aria-label="Topic">
+            <option value="">All topics</option>
+            {topics.map((t) => <option key={t.topic} value={t.topic}>{t.topic} ({t.count})</option>)}
+            <option value={NO_TOPIC}>No topic</option>
+          </select>
+        )}
+        <select value={sort} onChange={(e) => setSort(e.target.value as CardSort)} aria-label="Sort">
+          {(Object.keys(SORTS) as CardSort[]).map((k) => <option key={k} value={k}>{SORTS[k]}</option>)}
+        </select>
+      </div>
+      <div className="row between">
+        {hardCount > 0 ? (
+          <label className="row small">
+            <input type="checkbox" className="pix-check" checked={hardOnly} onChange={(e) => setHardOnly(e.target.checked)} />
+            <span>Only show cards you found hard ({hardCount})</span>
+          </label>
+        ) : <span />}
+        <span className="row small muted">
+          {shown.length === visible.length ? `${shown.length} card${shown.length === 1 ? "" : "s"}` : `${shown.length} of ${visible.length} cards`}
+          {pickedTopic && pickedTopic !== NO_TOPIC && shown.length > 0 && <a className="btn" href={topicPracticeHref(scope, pickedTopic)}>Practise {pickedTopic}</a>}
+        </span>
+      </div>
+      {shown.length === 0 && <p className="muted small">{visible.length === 0 ? "No cards to show. Pick a course above to see its cards." : "No card matches. Try another search or topic."}</p>}
       <ul>
         {shown.map((c) => (
           <li key={c.id} className="card-row">
@@ -106,6 +174,7 @@ export function CardList({ cards, showCourse }: { cards: Card[]; showCourse?: bo
             <div className="muted"><MathText text={c.back} /></div>
             <div className="row">
               {showCourse && <CourseTag course={ws.courses.find((x) => x.id === c.courseId)} />}
+              <TopicChip card={c} />
               <GradeChip card={c} />
               <span className="chip">{isDue(c, today()) ? "Due now" : `Due ${fmtDay(c.due)}`}</span>
             </div>
@@ -158,7 +227,7 @@ export function CardsView() {
         </div>
       </Win>
       <Win title="Add a card" icon="plus" collapseId="addcard"><AddCardForm /></Win>
-      <Win title="All cards" icon="book" collapseId="allcards"><CardList cards={ws.cards} showCourse /></Win>
+      <Win title="All cards" icon="book" collapseId="allcards"><CardList cards={ws.cards} showCourse scope="all" /></Win>
       {fromFile && <CardsFromFile onClose={() => setFromFile(false)} />}
     </>
   );
@@ -179,15 +248,18 @@ function shuffled<T>(list: T[]): T[] {
   return out;
 }
 
-export type PracticeMode = "due" | "extra" | "hard";
+export type PracticeMode = "due" | "extra" | "hard" | "topic";
+
+/** Link to practise one topic's cards, in one course or across all of them. */
+export const topicPracticeHref = (scope: string, topic: string) => `#/practice/${scope}/topic/${encodeURIComponent(topic)}`;
 
 /**
  * "due" reviews due cards and schedules each one's next review.
- * "extra" (every card) and "hard" (cards last rated Again or Hard) leave the schedule alone,
+ * "extra" (every card), "hard" (cards last rated Again or Hard) and "topic" (one topic's cards) leave the schedule alone,
  * so studying ahead of an exam doesn't push cards weeks into the future.
  * Every mode remembers how you rated each card, which is what the progress bars show.
  */
-export function PracticeView({ scope, mode }: { scope: string; mode: PracticeMode }) {
+export function PracticeView({ scope, mode, topic }: { scope: string; mode: PracticeMode; topic?: string }) {
   const cards = useStore((s) => s.ws.cards);
   const courses = useStore((s) => s.ws.courses);
   const update = useStore((s) => s.update);
@@ -195,7 +267,7 @@ export function PracticeView({ scope, mode }: { scope: string; mode: PracticeMod
   const inScope = cards.filter((c) => scope === "all" || c.courseId === scope);
   const pickQueue = () => (
     mode === "due" ? inScope.filter((c) => isDue(c, day))
-      : shuffled(mode === "hard" ? inScope.filter(isStruggling) : inScope)
+      : shuffled(mode === "hard" ? inScope.filter(isStruggling) : mode === "topic" ? inScope.filter((c) => sameTopic(c.topic, topic)) : inScope)
   ).map((c) => c.id);
   // The queue is fixed when the session starts, so reviewing doesn't reshuffle it.
   const [queue, setQueue] = useState<string[]>(pickQueue);
@@ -250,7 +322,7 @@ export function PracticeView({ scope, mode }: { scope: string; mode: PracticeMod
         <div className="boot" style={{ padding: 28 }}>
           <Critter kind="bunny" size={96} full mood="happy" className="hop" />
           <div>{total === 0
-            ? (inScope.length === 0 ? "There are no cards here yet." : mode === "hard" ? "No hard cards here right now. Nice work!" : "Nothing is due for review right now.")
+            ? (inScope.length === 0 ? "There are no cards here yet." : mode === "hard" ? "No hard cards here right now. Nice work!" : mode === "topic" ? `No cards on ${topic} yet.` : "Nothing is due for review right now.")
             : `All done! You went through ${total} card${total === 1 ? "" : "s"}.`}</div>
           {total > 0 && (
             <div className="session-summary">
@@ -279,7 +351,7 @@ export function PracticeView({ scope, mode }: { scope: string; mode: PracticeMod
   }
 
   return (
-    <Win title={mode === "hard" ? "Hard cards" : extra ? "Extra practice" : "Practice"} icon="cards" color={course?.color} onClose={() => { location.hash = "/cards"; }}>
+    <Win title={mode === "hard" ? "Hard cards" : mode === "topic" ? `Topic: ${topic}` : extra ? "Extra practice" : "Practice"} icon="cards" color={course?.color} onClose={() => { location.hash = "/cards"; }}>
       <Meter value={finished} max={total} label="Cards finished" />
       <div className="row between small muted" style={{ marginTop: 4 }}>
         <span>{finished} of {total} done{extra ? " · your review schedule won't change" : ""}</span>

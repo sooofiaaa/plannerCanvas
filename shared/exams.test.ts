@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanExamDraft } from "./examDraft";
-import { attemptScore, clock, courseTopics, elapsedMs, examFileIds, topicStats } from "./exams";
+import { attemptScore, cardTopics, clock, courseTopics, elapsedMs, examFileIds, sameTopic, topicStats } from "./exams";
 import { removeCourses, restoreCourse } from "./merge";
 import type { Exam, ExamAttempt, Mark } from "./types";
 import { emptyWorkspace } from "./types";
@@ -42,6 +42,13 @@ describe("topicStats", () => {
   });
   it("lists a course's topics once each", () => {
     expect(courseTopics([exam(), exam({ courseId: "other", questions: [q("1", "Other")] })], "c")).toEqual(["Eigenvalues", "Integrals"]);
+  });
+  it("adds the topics of the course's flashcards, and counts cards per topic", () => {
+    const card = (topic: string | undefined, courseId = "c") => ({ id: "x", courseId, front: "f", back: "b", topic, due: "", intervalDays: 0, ease: 2.5, reps: 0, lapses: 0, createdAt: "" });
+    const cards = [card("eigenvalues"), card("Proofs"), card("Proofs "), card(undefined), card("Other", "d")];
+    expect(courseTopics([exam()], "c", cards)).toEqual(["Eigenvalues", "Integrals", "Proofs"]);
+    expect(cardTopics(cards.filter((c) => c.courseId === "c"))).toEqual([{ topic: "Proofs", count: 2 }, { topic: "eigenvalues", count: 1 }]);
+    expect([sameTopic("Proofs ", "proofs"), sameTopic(undefined, ""), sameTopic(" ", " ")]).toEqual([true, false, false]);
   });
 });
 

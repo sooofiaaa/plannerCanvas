@@ -19,6 +19,8 @@ Good cards:
 - Cover the most important material first. Skip course logistics like dates, rooms and grading rules.
 - Are written in the same language as the file.
 
+Give every card a topic: the part of the course it tests, in 1 to 4 words, in the file's language. The student practises cards by topic and compares them with the topics of old exam questions, so when one of the course's existing topics fits, use it spelled exactly the same. Otherwise make a new short topic, and give cards that test the same thing the same topic.
+
 Math: write formulas in LaTeX between double dollar signs for inline math, like $$E = mc^2$$, or triple dollar signs for a formula on its own line, like $$$\\int_0^1 x\\,dx = \\tfrac12$$$. Never use single dollar signs, \\( \\) or \\[ \\]. Don't put a dollar sign inside a formula.
 
 Only use what the file says, so the student isn't taught something their course didn't. Use warnings for parts you couldn't read, like images without text.
@@ -54,16 +56,18 @@ export async function documentFor(kind: FileKind, bytes: Uint8Array, warnings: s
 
 export async function draftCards(
   fileName: string, bytes: Uint8Array, apiKey: string | undefined,
-  opts: { amount: CardAmount; focus?: string },
+  opts: { amount: CardAmount; focus?: string; topics?: string[] },
 ): Promise<CardDraftResult> {
   if (!apiKey) throw new SyllabusError("Making cards from a file needs a Claude API key. Add one in Settings.", 400);
   const kind = fileKind(fileName);
   const warnings: string[] = [];
   const doc = await documentFor(kind, bytes, warnings);
   const focus = opts.focus?.trim().slice(0, 500);
+  const topics = (opts.topics ?? []).map((t) => t.trim().slice(0, 60)).filter(Boolean).slice(0, 60);
   const ask = [
     `Write about ${CARD_AMOUNTS[opts.amount]} flashcards from this file (${fileName}). Fewer is fine if the file is short.`,
     focus ? `The student wants the cards to focus on: ${focus}` : "",
+    `Existing topics for this course: ${topics.length ? topics.join("; ") : "none yet"}`,
   ].filter(Boolean).join("\n");
 
   try {

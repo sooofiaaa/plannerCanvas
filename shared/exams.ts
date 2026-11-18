@@ -1,5 +1,8 @@
 import { normalize } from "./merge";
-import type { Exam, ExamAttempt, Mark, Workspace } from "./types";
+import type { Card, Exam, ExamAttempt, Mark, Workspace } from "./types";
+
+/** Topics are compared loosely, so "Eigenvalues" and "eigenvalues " are the same one. */
+export const sameTopic = (a: string | undefined, b: string | undefined) => !!a?.trim() && !!b?.trim() && normalize(a) === normalize(b);
 
 /** Partly right counts as half. */
 export const MARK_VALUE: Record<Mark, number> = { right: 1, partly: 0.5, wrong: 0 };
@@ -77,17 +80,34 @@ export function topicStats(exams: Exam[]): TopicStat[] {
   return stats.sort((a, b) => a.score - b.score || b.answered - a.answered);
 }
 
-/** Topic names already used in a course, so new exams can reuse them and the overview stays grouped. */
-export function courseTopics(exams: Exam[], courseId: string): string[] {
+/**
+ * Topic names already used in a course, by its old exams and its flashcards, so new exams and
+ * cards can reuse them and everything stays grouped.
+ */
+export function courseTopics(exams: Exam[], courseId: string, cards: Card[] = []): string[] {
   const seen = new Map<string, string>();
-  for (const e of exams) {
-    if (e.courseId !== courseId) continue;
-    for (const q of e.questions) {
-      const t = q.topic.trim();
-      if (t && !seen.has(normalize(t))) seen.set(normalize(t), t);
-    }
+  const names = [
+    ...exams.filter((e) => e.courseId === courseId).flatMap((e) => e.questions.map((q) => q.topic)),
+    ...cards.filter((c) => c.courseId === courseId).map((c) => c.topic ?? ""),
+  ];
+  for (const name of names) {
+    const t = name.trim();
+    if (t && !seen.has(normalize(t))) seen.set(normalize(t), t);
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** A course's card topics with how many cards each has, most cards first. */
+export function cardTopics(cards: Card[]): { topic: string; count: number }[] {
+  const groups = new Map<string, { topic: string; count: number }>();
+  for (const c of cards) {
+    const t = c.topic?.trim();
+    if (!t) continue;
+    const g = groups.get(normalize(t)) ?? { topic: t, count: 0 };
+    g.count++;
+    groups.set(normalize(t), g);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
 }
 
 /** "1:05:09" or "45:09". */

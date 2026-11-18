@@ -195,7 +195,7 @@ export function createNote(courseId: string, lectureId?: string, title = "Untitl
   return id;
 }
 
-export function createCard(fields: { courseId: string; lectureId?: string; noteId?: string; front: string; back: string }, today: string) {
+export function createCard(fields: { courseId: string; lectureId?: string; noteId?: string; front: string; back: string; topic?: string }, today: string) {
   useStore.getState().update((d) => {
     d.cards.push({
       id: uid(), ...fields, due: today, intervalDays: 0, ease: 2.5, reps: 0, lapses: 0,

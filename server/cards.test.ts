@@ -43,17 +43,17 @@ describe("cleanDrafts", () => {
 describe("draftCards", () => {
   it("sends the file and the student's wishes to Claude and returns cleaned cards", async () => {
     const requests = fakeClaude({
-      cards: [{ front: "What is $$\\lambda$$ in $$Av = \\lambda v$$?", back: "An eigenvalue of A" }, { front: "", back: "x" }],
+      cards: [{ front: "What is $$\\lambda$$ in $$Av = \\lambda v$$?", back: "An eigenvalue of A", topic: " Egenvärden " }, { front: "", back: "x", topic: "" }],
       warnings: ["", "Slide 4 is an image without text."],
     });
-    const out = await draftCards("F8 eigenvalues.md", notes, "sk-test", { amount: "few", focus: "only definitions" });
+    const out = await draftCards("F8 eigenvalues.md", notes, "sk-test", { amount: "few", focus: "only definitions", topics: ["Egenvärden", "Baser"] });
 
-    expect(out.cards).toEqual([{ front: "What is $$\\lambda$$ in $$Av = \\lambda v$$?", back: "An eigenvalue of A", duplicate: false }]);
+    expect(out.cards).toEqual([{ front: "What is $$\\lambda$$ in $$Av = \\lambda v$$?", back: "An eigenvalue of A", topic: "Egenvärden", duplicate: false }]);
     expect(out.warnings).toEqual(["Slide 4 is an image without text."]);
     const { body } = requests[0];
     expect(body.model).toBe("claude-opus-5-5");
     expect(body.messages[0].content[0]).toMatchObject({ type: "document", source: { type: "text", data: expect.stringContaining("Av = λv") } });
-    expect(body.messages[0].content[1].text).toMatch(/about 10 flashcards.*F8 eigenvalues\.md[\s\S]*only definitions/);
+    expect(body.messages[0].content[1].text).toMatch(/about 10 flashcards.*F8 eigenvalues\.md[\s\S]*only definitions[\s\S]*Existing topics for this course: Egenvärden; Baser/);
     expect(body.system).toContain("double dollar signs");
   });
 

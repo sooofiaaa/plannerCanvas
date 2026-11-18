@@ -1,5 +1,7 @@
-import { useId, useRef, useState } from "react";
+import { type InputHTMLAttributes, useId, useRef, useState } from "react";
+import { courseTopics } from "../../shared/exams";
 import { hasMath } from "../../shared/mathText";
+import { useStore } from "../store";
 import { MathText } from "../ui/MathText";
 import { MathDialog } from "./MathDialog";
 
@@ -35,3 +37,19 @@ export function CardField({ label, value, onChange, rows, autoFocus }: {
     </div>
   );
 }
+
+/** A topic box that suggests the course's existing topics, from its old exams and cards. */
+export function TopicInput({ courseId, value, onChange, ...rest }: {
+  courseId: string; value: string; onChange: (v: string) => void;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  const exams = useStore((s) => s.ws.exams);
+  const cards = useStore((s) => s.ws.cards);
+  const id = useId();
+  return (
+    <>
+      <input list={id} value={value} onChange={(e) => onChange(e.target.value)} maxLength={60} {...rest} />
+      <datalist id={id}>{courseTopics(exams ?? [], courseId, cards).map((t) => <option key={t} value={t} />)}</datalist>
+    </>
+  );
+}
+

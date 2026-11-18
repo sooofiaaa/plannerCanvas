@@ -98,7 +98,12 @@ function Page({ route }: { route: string[] }) {
     case "tasks": return <TasksView />;
     case "notes": return <NotesView noteId={route[1]} />;
     case "cards": return <CardsView />;
-    case "practice": return <PracticeView key={route.join("/")} scope={route[1] ?? "all"} mode={route[2] === "extra" || route[2] === "hard" ? route[2] : "due"} />;
+    case "practice": return (
+      <PracticeView
+        key={route.join("/")} scope={route[1] ?? "all"} topic={route[2] === "topic" ? route[3] : undefined}
+        mode={route[2] === "extra" || route[2] === "hard" || (route[2] === "topic" && route[3]) ? (route[2] as "extra" | "hard" | "topic") : "due"}
+      />
+    );
     case "settings": return <SettingsView />;
     case "manage": return <ManageCoursesView />;
     case "grades": return <GradesView />;

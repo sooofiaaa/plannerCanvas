@@ -109,6 +109,8 @@ export interface Card {
   noteId?: string;
   front: string;
   back: string;
+  /** The part of the course it tests, shared with old exam questions so both can be practised by topic. */
+  topic?: string;
   /** YYYY-MM-DD the card is next due. */
   due: string;
   intervalDays: number;

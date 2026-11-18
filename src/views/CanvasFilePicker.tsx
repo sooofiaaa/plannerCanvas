@@ -17,6 +17,7 @@ export function appendSource(form: FormData, field: string, s: ExamSource) {
 }
 
 const LOOKS_LIKE = {
+  notes: /f[öo]rel[äa]sning|lecture|slides|bilder|anteckning|notes|kompendi|\bf\d+\b|\bl\d+\b/i,
   exam: /tent|exam|omtenta|kontrollskrivning|\bks\d|prov|quiz/i,
   answers: /l[öo]sning|solution|svar|facit|answer|\bls\b/i,
 };
@@ -26,12 +27,12 @@ const LOOKS_LIKE = {
  * what's wanted (an exam, or its solutions) come first.
  */
 export function CanvasFilePicker({ courseCanvasId, want, onPick, onCancel }: {
-  courseCanvasId: number; want: "exam" | "answers"; onPick: (s: ExamSource) => void; onCancel: () => void;
+  courseCanvasId: number; want: "exam" | "answers" | "notes"; onPick: (s: ExamSource) => void; onCancel: () => void;
 }) {
   const { state, refresh } = useCourseFiles(courseCanvasId);
   const [query, setQuery] = useState("");
 
-  const title = want === "exam" ? "Choose the exam from Canvas" : "Choose the answer sheet from Canvas";
+  const title = { exam: "Choose the exam from Canvas", answers: "Choose the answer sheet from Canvas", notes: "Choose slides or notes from Canvas" }[want];
   let body;
   if (state.name === "loading") body = <p className="muted" role="status">Fetching files from Canvas…</p>;
   else if (state.name === "error") body = <div className="err" role="alert">{state.message}</div>;
@@ -63,7 +64,7 @@ export function CanvasFilePicker({ courseCanvasId, want, onPick, onCancel }: {
               <li key={f.id}>
                 <button type="button" className="pick-row" onClick={() => onPick({ kind: "canvas", courseCanvasId, id: f.id, name: f.name })}>
                   <strong>{f.name}</strong>
-                  <span className="small muted">{[likely(f) && (want === "exam" ? "looks like an exam" : "looks like solutions"), where(f), f.updatedAt && fmtDay(localDay(new Date(f.updatedAt)))].filter(Boolean).join(" · ")}</span>
+                  <span className="small muted">{[likely(f) && { exam: "looks like an exam", answers: "looks like solutions", notes: "looks like slides or notes" }[want], where(f), f.updatedAt && fmtDay(localDay(new Date(f.updatedAt)))].filter(Boolean).join(" · ")}</span>
                 </button>
               </li>
             ))}

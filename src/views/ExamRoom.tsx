@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import type { ExamDraft, ExamReadResult, SolutionsResult, StoredFile } from "../../shared/examDraft";
-import { attemptScore, clock, courseTopics, elapsedMs, topicStats, type TopicStat } from "../../shared/exams";
+import { attemptScore, clock, courseTopics, elapsedMs, sameTopic, topicStats, type TopicStat } from "../../shared/exams";
 import type { Course, Exam, ExamAttempt, ExamQuestion, Mark } from "../../shared/types";
 import { fmtDay, localDay } from "../lib/dates";
 import { api, go, uid, useStore } from "../store";
@@ -8,6 +8,8 @@ import { MathText } from "../ui/MathText";
 import { Critter, Icon } from "../ui/Pixel";
 import { Btn, ConfirmDialog, CourseSelect, CourseTag, Dialog, Empty, Field, Win } from "../ui/kit";
 import { appendSource, CanvasFilePicker, sourceName, type ExamSource } from "./CanvasFilePicker";
+import { CardsFromFile } from "./CardsFromFile";
+import { topicPracticeHref } from "./CardsView";
 import { QuestionsEditor } from "./ExamQuestions";
 
 const pct = (r: number | null) => (r === null ? "–" : `${Math.round(r * 100)}%`);
@@ -37,10 +39,20 @@ const viewable = (fileId?: string) => !!fileId && !fileId.endsWith(".docx");
 
 /* ---------- Exam room ---------- */
 
-function TopicRows({ stats }: { stats: TopicStat[] }) {
+/**
+ * Each topic links to the course's flashcards on it, or offers to make some, so a weak topic
+ * can be practised straight away.
+ */
+function TopicRows({ stats, courseId }: { stats: TopicStat[]; courseId: string }) {
+  const cards = useStore((s) => s.ws.cards);
+  const [making, setMaking] = useState<string | null>(null);
   return (
+    <>
+    {making && <CardsFromFile courseId={courseId} focus={making} onClose={() => setMaking(null)} />}
     <ul>
-      {stats.map((s, i) => (
+      {stats.map((s, i) => {
+        const count = cards.filter((c) => c.courseId === courseId && sameTopic(c.topic, s.topic)).length;
+        return (
         <li key={s.topic} className="topic-row">
           <div className="topic-name">
             <strong>{s.topic}</strong>
@@ -55,9 +67,16 @@ function TopicRows({ stats }: { stats: TopicStat[] }) {
           <div className="small muted topic-nums">
             {pct(s.score)} · {s.right} right, {s.partly} partly, {s.wrong} wrong
           </div>
+          <div className="topic-cards">
+            {count > 0
+              ? <a className="btn" href={topicPracticeHref(courseId, s.topic)}>Practise {count} card{count === 1 ? "" : "s"}</a>
+              : <Btn icon="cards" onClick={() => setMaking(s.topic)}>Make cards</Btn>}
+          </div>
         </li>
-      ))}
+        );
+      })}
     </ul>
+    </>
   );
 }
 
@@ -91,7 +110,7 @@ function Overview({ exams, courses, filtered }: { exams: Exam[]; courses: Course
           {sections.map(({ course, stats }) => (
             <section key={course.id}>
               {sections.length > 1 || courses.length > 1 ? <h3 className="group-title"><span>{course.code || course.name}</span></h3> : null}
-              <TopicRows stats={stats} />
+              <TopicRows stats={stats} courseId={course.id} />
             </section>
           ))}
         </div>
@@ -493,7 +512,7 @@ export function ExamDetail({ examId }: { examId: string }) {
                 </li>
               ))}
             </ul>
-            {stats.length > 0 && <><h3 className="group-title"><span>Topics in this exam</span></h3><TopicRows stats={stats} /></>}
+            {stats.length > 0 && <><h3 className="group-title"><span>Topics in this exam</span></h3><TopicRows stats={stats} courseId={exam.courseId} /></>}
           </div>
         )}
       </Win>
@@ -591,7 +610,7 @@ function Summary({ exam, attempt }: { exam: Exam; attempt: ExamAttempt }) {
           <p>{score.marked} of {exam.questions.length} questions marked in {clock(elapsedMs(attempt))}.</p>
         </div>
       </div>
-      {stats.length > 0 && <TopicRows stats={stats} />}
+      {stats.length > 0 && <TopicRows stats={stats} courseId={exam.courseId} />}
       {wrong.length > 0 && (
         <div className="trouble">
           <strong>Go back to these:</strong>
