@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const DATA_DIR = process.env.BURROW_DATA_DIR ?? path.resolve(".data");
@@ -79,4 +79,27 @@ export async function readExamFile(id: string): Promise<Uint8Array | null> {
 
 export async function deleteExamFile(id: string): Promise<void> {
   if (isExamFileId(id)) await rm(path.join(EXAMS, id), { force: true });
+}
+
+/**
+ * Deletes exam files no exam uses anymore, such as after Erase everything or a closed
+ * upload. Files from the last day are left alone, so an upload still being read is safe.
+ */
+export async function pruneExamFiles(keep: Set<string>, now = Date.now()): Promise<number> {
+  let names: string[];
+  try {
+    names = await readdir(EXAMS);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return 0;
+    throw err;
+  }
+  let pruned = 0;
+  for (const name of names) {
+    if (!isExamFileId(name) || keep.has(name)) continue;
+    const { mtimeMs } = await stat(path.join(EXAMS, name));
+    if (now - mtimeMs < 24 * 60 * 60 * 1000) continue;
+    await rm(path.join(EXAMS, name), { force: true });
+    pruned++;
+  }
+  return pruned;
 }

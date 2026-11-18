@@ -81,7 +81,7 @@ export function ManageCoursesView() {
                 <Critter kind={r.course.critter} size={28} mood="sleepy" />
                 <div>
                   <strong>{r.course.name}</strong>
-                  <div className="small muted">{[r.course.code, r.course.term, `${r.notes.length} note${r.notes.length === 1 ? "" : "s"}`, `${r.cards.length} card${r.cards.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</div>
+                  <div className="small muted">{[r.course.code, r.course.term, `${r.notes.length} note${r.notes.length === 1 ? "" : "s"}`, `${r.cards.length} card${r.cards.length === 1 ? "" : "s"}`, r.exams?.length ? `${r.exams.length} old exam${r.exams.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</div>
                 </div>
                 <Btn onClick={() => update((d) => restoreCourse(d, r.course.id))}>Restore</Btn>
               </li>

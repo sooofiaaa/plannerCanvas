@@ -56,7 +56,7 @@ function CanvasCard() {
           <Field label="Canvas address"><input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="canvas.university.edu" required /></Field>
           <Field label="Access token" hint="Stored only on this computer."><input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" required /></Field>
           {error && <div className="err" role="alert">{error}</div>}
-          {demo && <p className="small muted">Your first sync replaces the sample data, including anything you added to it.</p>}
+          {demo && <p className="small muted">Your first sync replaces the sample data. Notes and flashcards you added to it go too; sample courses with your old exams are kept under Manage courses.</p>}
           <div><Btn type="submit" variant="primary" disabled={busy}>{busy ? "Connecting…" : "Connect and sync"}</Btn></div>
         </form>
       )}
@@ -194,7 +194,7 @@ export function SettingsView() {
           <ConfirmDialog
             title={ws.demo ? "Clear sample data" : "Erase everything"} action={ws.demo ? "Clear" : "Erase everything"}
             onClose={() => setErasing(false)} onConfirm={() => replace({ ...emptyWorkspace(), prefs: ws.prefs })}
-          >{ws.demo ? "Clear the sample data and start with an empty desktop?" : "Delete all courses, including removed ones, and all notes, tasks and flashcards? This can't be undone."}</ConfirmDialog>
+          >{ws.demo ? "Clear the sample data and start with an empty desktop?" : "Delete all courses, including removed ones, and all notes, tasks, flashcards and old exams? This can't be undone."}</ConfirmDialog>
         )}
       </Win>
     </div>

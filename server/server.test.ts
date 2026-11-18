@@ -69,4 +69,23 @@ describe("exam files", () => {
       expect(isExamFileId(bad)).toBe(false);
     }
   });
+  it("deletes old files no exam uses, and keeps used and recent ones", async () => {
+    const { mkdtemp, mkdir, readdir, utimes, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const dir = await mkdtemp(path.join(tmpdir(), "burrow-"));
+    vi.stubEnv("BURROW_DATA_DIR", dir);
+    vi.resetModules();
+    const { pruneExamFiles } = await import("./storage");
+    const name = (n: number) => `0f8fad5b-d9cb-469f-a165-70867728950${n}.pdf`;
+    await mkdir(path.join(dir, "exams"));
+    const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    for (const n of [1, 2, 3]) await writeFile(path.join(dir, "exams", name(n)), "x");
+    await writeFile(path.join(dir, "exams", "notes.txt"), "x");
+    for (const n of [1, 2]) await utimes(path.join(dir, "exams", name(n)), old, old);
+    await utimes(path.join(dir, "exams", "notes.txt"), old, old);
+    expect(await pruneExamFiles(new Set([name(1)]))).toBe(1);
+    expect((await readdir(path.join(dir, "exams"))).sort()).toEqual([name(1), name(3), "notes.txt"]);
+    vi.unstubAllEnvs();
+  });
 });

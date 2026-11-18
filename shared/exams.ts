@@ -1,5 +1,5 @@
 import { normalize } from "./merge";
-import type { Exam, ExamAttempt, Mark } from "./types";
+import type { Exam, ExamAttempt, Mark, Workspace } from "./types";
 
 /** Partly right counts as half. */
 export const MARK_VALUE: Record<Mark, number> = { right: 1, partly: 0.5, wrong: 0 };
@@ -98,4 +98,10 @@ export function clock(ms: number): string {
   const s = total % 60;
   const two = (n: number) => String(n).padStart(2, "0");
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
+}
+
+/** Every exam file the workspace still uses, including those of removed courses. */
+export function examFileIds(ws: Partial<Pick<Workspace, "exams" | "removed">>): Set<string> {
+  const exams = [...(ws.exams ?? []), ...(ws.removed ?? []).flatMap((r) => r.exams ?? [])];
+  return new Set(exams.flatMap((e) => [e.fileId, e.solutionFileId]).filter((id): id is string => !!id));
 }

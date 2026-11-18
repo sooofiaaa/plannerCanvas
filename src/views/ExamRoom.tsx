@@ -129,8 +129,10 @@ function ExamItem({ exam }: { exam: Exam }) {
 
 export function ExamRoom({ courseFilter }: { courseFilter?: string }) {
   const ws = useStore((s) => s.ws);
-  const [course, setCourse] = useState(courseFilter ?? "");
+  const [picked, setCourse] = useState(courseFilter ?? "");
   const [adding, setAdding] = useState(false);
+  // A link to a course that's gone (removed, or replaced by a sync) shows every course.
+  const course = ws.courses.some((c) => c.id === picked) ? picked : "";
   const exams = (ws.exams ?? []).filter((e) => !course || e.courseId === course);
   const courses = ws.courses.filter((c) => !course || c.id === course);
   const inProgress = exams.find(openAttempt);

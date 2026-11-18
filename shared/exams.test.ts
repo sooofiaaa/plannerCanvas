@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanExamDraft } from "./examDraft";
-import { attemptScore, clock, courseTopics, elapsedMs, topicStats } from "./exams";
+import { attemptScore, clock, courseTopics, elapsedMs, examFileIds, topicStats } from "./exams";
 import { removeCourses, restoreCourse } from "./merge";
 import type { Exam, ExamAttempt, Mark } from "./types";
 import { emptyWorkspace } from "./types";
@@ -73,5 +73,12 @@ describe("removing a course", () => {
     expect(ws.exams.map((e) => e.id)).toEqual(["keep"]);
     restoreCourse(ws, "c");
     expect(ws.exams.map((e) => e.id).sort()).toEqual(["e", "keep"]);
+  });
+});
+
+describe("examFileIds", () => {
+  it("lists the files of every exam, removed courses included", () => {
+    const ws = { exams: [exam({ fileId: "a.pdf", solutionFileId: "b.pdf" }), exam()], removed: [{ exams: [exam({ fileId: "c.pdf" })] }] };
+    expect([...examFileIds(ws as never)].sort()).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
   });
 });

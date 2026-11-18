@@ -73,6 +73,24 @@ describe("mergeCanvas", () => {
     expect(workspace.demo).toBe(false);
     expect(workspace.tasks.map((t) => t.title)).toEqual(["HW 1"]);
   });
+  it("keeps sample courses that hold the student's exams under removed courses", () => {
+    const sample = (cid: string) => ({ id: cid, code: "MAT1042", name: "Linear Algebra", color: "pink" as const, critter: "bunny" as const, source: "demo" as const, instructors: [], grading: { components: [], passRequirements: [] }, readings: [], policies: [] });
+    const ws: Workspace = {
+      ...emptyWorkspace(), demo: true,
+      courses: [sample("s1"), sample("s2")],
+      exams: [{ id: "e", courseId: "s1", title: "Tenta", questions: [], attempts: [], createdAt: NOW, fileId: "f.pdf" }],
+    };
+    const { workspace, summary } = mergeCanvas(ws, payload(), id, NOW);
+    expect(summary.keptSamples).toBe(1);
+    expect(workspace.courses.map((c) => c.name)).toEqual(["Algebra"]);
+    expect(workspace.removed?.map((r) => [r.course.id, r.exams?.map((e) => e.id)])).toEqual([["s1", ["e"]]]);
+    expect(workspace.exams ?? []).toEqual([]);
+  });
+  it("keeps only the bare course code from Canvas", () => {
+    const { workspace } = mergeCanvas(emptyWorkspace(), payload({ courses: [{ canvasId: 1, code: "SF1624 HT26 (TCOMK)", name: "Algebra", teachers: [] }] }), id, NOW);
+    expect(workspace.courses[0].code).toBe("SF1624");
+    expect(mergeCanvas(emptyWorkspace(), payload({ courses: [{ canvasId: 1, code: "Thesis seminar", name: "T", teachers: [] }] }), id, NOW).workspace.courses[0].code).toBe("Thesis seminar");
+  });
   it("keeps done and read when syncing again, and updates the due date", () => {
     let { workspace } = mergeCanvas(emptyWorkspace(), payload(), id, NOW);
     workspace.tasks[0].done = true;

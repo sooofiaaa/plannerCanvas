@@ -2,11 +2,12 @@ import { existsSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { examFileIds } from "../shared/exams";
 import type { ConnectionStatus } from "../shared/types";
 import { draftCards } from "./cards";
 import { downloadCourseFile, listCourseFiles } from "./canvasFiles";
 import { CanvasError, normalizeDomain, syncCanvas, verifyToken } from "./canvas";
-import { deleteExamFile, isExamFileId, loadSecrets, loadWorkspace, readExamFile, saveExamFile, saveSecrets, saveWorkspace } from "./storage";
+import { deleteExamFile, isExamFileId, loadSecrets, loadWorkspace, pruneExamFiles, readExamFile, saveExamFile, saveSecrets, saveWorkspace } from "./storage";
 import { readAnswers, readExam, type Upload } from "./exams";
 import { fileKind, MAX_UPLOAD_BYTES, MODEL, parseSyllabus, SyllabusError } from "./syllabus";
 import { fetchTimetable } from "./timeedit";
@@ -234,3 +235,12 @@ if (existsSync("dist")) {
 serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, () => {
   console.log(`Burrow server on http://127.0.0.1:${PORT}`);
 });
+
+// Only with a saved workspace, so a missing or unreadable one never deletes anything.
+loadWorkspace()
+  .then(async (stored) => {
+    if (!stored?.data || typeof stored.data !== "object") return;
+    const pruned = await pruneExamFiles(examFileIds(stored.data as Parameters<typeof examFileIds>[0]));
+    if (pruned) console.log(`Deleted ${pruned} exam file${pruned === 1 ? "" : "s"} no exam uses anymore.`);
+  })
+  .catch((err) => console.error("Couldn't tidy the exam files:", (err as Error).message));

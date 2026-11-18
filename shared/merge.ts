@@ -45,7 +45,28 @@ export function newCourse(ws: Workspace, id: string, fields: Partial<Course> & {
   };
 }
 
-export interface SyncSummary { courses: number; newTasks: number; updatedTasks: number; newAnnouncements: number; newGrades: number }
+export interface SyncSummary {
+  courses: number; newTasks: number; updatedTasks: number; newAnnouncements: number; newGrades: number;
+  /** Sample courses kept under Manage courses because they hold the student's exams. */
+  keptSamples?: number;
+}
+
+/**
+ * The first sync replaces the sample data. Sample courses holding exams the student
+ * added are moved to the removed list instead, so the exams and their files survive.
+ */
+function replaceSamples(input: Workspace, now: string): Workspace {
+  const ws: Workspace = { ...emptyWorkspace(), prefs: input.prefs };
+  const withExams = [...new Set((input.exams ?? []).map((e) => e.courseId))]
+    .filter((id) => input.courses.some((c) => c.id === id));
+  if (withExams.length) {
+    const copy = structuredClone(input);
+    copy.removed = [];
+    removeCourses(copy, withExams, now);
+    ws.removed = copy.removed;
+  }
+  return ws;
+}
 
 /** Canvas owns results, so a hidden or removed grade disappears here too. */
 function setResult(task: Task, a: CanvasSyncPayload["assignments"][number]) {
@@ -63,10 +84,9 @@ function setResult(task: Task, a: CanvasSyncPayload["assignments"][number]) {
 export function mergeCanvas(
   input: Workspace, payload: CanvasSyncPayload, id: IdFn, now: string,
 ): { workspace: Workspace; summary: SyncSummary } {
-  const ws: Workspace = input.demo
-    ? { ...emptyWorkspace(), prefs: input.prefs }
-    : structuredClone(input);
+  const ws: Workspace = input.demo ? replaceSamples(input, now) : structuredClone(input);
   const summary: SyncSummary = { courses: 0, newTasks: 0, updatedTasks: 0, newAnnouncements: 0, newGrades: 0 };
+  if (input.demo && ws.removed?.length) summary.keptSamples = ws.removed.length;
   const byCanvasId = new Map<number, Course>();
 
   const sameCourse = (x: Course, c: CanvasSyncPayload["courses"][number]) =>
@@ -84,7 +104,8 @@ export function mergeCanvas(
     }
     course.canvasId = c.canvasId;
     course.name = c.name;
-    course.code = c.code;
+    // Canvas sends "SF1624 HT26 (TCOMK)"; the term is kept apart, so only the bare code is shown.
+    course.code = courseKey(c) ?? c.code;
     if (c.term) course.term = c.term;
     if (course.instructors.length === 0) {
       course.instructors = c.teachers.map((name) => ({ name, role: "Teacher" }));

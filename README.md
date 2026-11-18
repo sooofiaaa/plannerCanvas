@@ -58,7 +58,7 @@ Start Burrow:
 npm run dev
 ```
 
-Then open http://localhost:5173. Burrow starts with fictional sample courses so you can look around. They're replaced on your first Canvas sync, or you can clear them in Settings.
+Then open http://localhost:5173. Burrow starts with fictional sample courses so you can look around. They're replaced on your first Canvas sync, or you can clear them in Settings. If you've added old exams to a sample course, that course is kept under *Removed courses* on the Manage courses page, so the exams aren't lost.
 
 Keep the terminal open while you use Burrow. Stop it with Ctrl+C.
 
@@ -111,7 +111,7 @@ If you change `BURROW_API_PORT` for `npm run dev`, also change the proxy port in
 
 ## Your data and privacy
 
-- Everything is saved in the `.data` folder in the project: `workspace.json` holds your courses, notes, tasks, flashcards and exam results, `secrets.json` holds your Canvas token, TimeEdit link and Claude key, and `exams/` holds the old exams and answer sheets you've added. Only your user account can read them.
+- Everything is saved in the `.data` folder in the project: `workspace.json` holds your courses, notes, tasks, flashcards and exam results, `secrets.json` holds your Canvas token, TimeEdit link and Claude key, and `exams/` holds the old exams and answer sheets you've added. When the server starts, it deletes exam files that no exam uses anymore and that are more than a day old. Only your user account can read them.
 - git ignores `.data`, so it is never committed or pushed.
 - **Back up:** Settings → *Download backup* saves your workspace as a JSON file. It doesn't include your tokens, keys or exam files. To keep everything, copy the whole `.data` folder.
 - **Moving the project:** `.data` is a hidden folder, so Finder doesn't show it. Move it along with the rest of the project, or press Cmd+Shift+. in Finder to show hidden files.
