@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { examFileIds } from "../shared/exams";
 import type { ConnectionStatus } from "../shared/types";
 import { draftCards } from "./cards";
-import { downloadCourseFile, listCourseFiles } from "./canvasFiles";
+import { courseFiles, downloadCourseFile, forgetCourseFiles } from "./canvasFiles";
 import { CanvasError, normalizeDomain, syncCanvas, verifyToken } from "./canvas";
 import { deleteExamFile, isExamFileId, loadSecrets, loadWorkspace, pruneExamFiles, readExamFile, saveExamFile, saveSecrets, saveWorkspace } from "./storage";
 import { readAnswers, readExam, type Upload } from "./exams";
@@ -64,12 +64,14 @@ app.post("/api/canvas/connect", async (c) => {
   const domain = normalizeDomain(body.domain);
   const userName = await verifyToken(domain, token);
   await saveSecrets({ ...(await loadSecrets()), canvas: { domain, token, userName } });
+  forgetCourseFiles();
   return c.json(await status());
 });
 
 app.delete("/api/canvas", async (c) => {
   const { canvas: _removed, ...rest } = await loadSecrets();
   await saveSecrets(rest);
+  forgetCourseFiles();
   return c.json(await status());
 });
 
@@ -88,7 +90,7 @@ app.get("/api/canvas/courses/:id/files", async (c) => {
   if (!canvas) return c.json({ error: "Connect Canvas in Settings first." }, 400);
   const id = canvasId(c.req.param("id"));
   if (id === null) return c.json({ error: "Unknown course." }, 400);
-  return c.json(await listCourseFiles(canvas.domain, canvas.token, id));
+  return c.json(await courseFiles(canvas.domain, canvas.token, id, c.req.query("fresh") === "1"));
 });
 
 app.post("/api/timeedit/connect", async (c) => {

@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { CanvasFile } from "../../shared/types";
 import { fmtDay, localDay } from "../lib/dates";
-import { api } from "../store";
 import { Btn } from "../ui/kit";
-import { READABLE } from "./CanvasFiles";
+import { fetchedAgo, READABLE, useCourseFiles } from "./CanvasFiles";
 
 /** A file for the exam room: uploaded from this computer, or taken from the course's Canvas. */
 export type ExamSource =
@@ -22,8 +21,6 @@ const LOOKS_LIKE = {
   answers: /l[öo]sning|solution|svar|facit|answer|\bls\b/i,
 };
 
-type State = { name: "loading" } | { name: "error"; message: string } | { name: "ready"; files: CanvasFile[] };
-
 /**
  * Picks one of the course's Canvas files, wherever the course keeps it. Files whose names look like
  * what's wanted (an exam, or its solutions) come first.
@@ -31,16 +28,8 @@ type State = { name: "loading" } | { name: "error"; message: string } | { name: 
 export function CanvasFilePicker({ courseCanvasId, want, onPick, onCancel }: {
   courseCanvasId: number; want: "exam" | "answers"; onPick: (s: ExamSource) => void; onCancel: () => void;
 }) {
-  const [state, setState] = useState<State>({ name: "loading" });
+  const { state, refresh } = useCourseFiles(courseCanvasId);
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    let live = true;
-    api<{ files: CanvasFile[] }>(`/api/canvas/courses/${courseCanvasId}/files`)
-      .then(({ files }) => live && setState({ name: "ready", files }))
-      .catch((err: Error) => live && setState({ name: "error", message: err.message }));
-    return () => { live = false; };
-  }, [courseCanvasId]);
 
   const title = want === "exam" ? "Choose the exam from Canvas" : "Choose the answer sheet from Canvas";
   let body;
@@ -61,6 +50,10 @@ export function CanvasFilePicker({ courseCanvasId, want, onPick, onCancel }: {
       .sort((a, b) => score(b) - score(a) || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
     body = (
       <>
+        <div className="row between small muted">
+          <span role="status">{state.checking ? "Checking Canvas for new files…" : `Listed ${fetchedAgo(state.fetchedAt)}`}</span>
+          <button type="button" className="linkish small" onClick={refresh} disabled={state.checking}>Refresh</button>
+        </div>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, module or page" aria-label="Search files" autoFocus />
         {shown.length === 0 ? (
           <p className="muted small">{usable.length === 0 ? "This course has no PDFs or Word files in Canvas that Burrow can reach." : "No file matches that search."}</p>

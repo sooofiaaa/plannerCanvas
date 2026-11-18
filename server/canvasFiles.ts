@@ -1,4 +1,4 @@
-import type { CanvasFile } from "../shared/types";
+import type { CanvasFile, CourseFiles } from "../shared/types";
 import { assertPublicHost, baseUrl, CanvasError, getAll, htmlToText, request } from "./canvas";
 import { fileKind, MAX_UPLOAD_BYTES, SyllabusError } from "./syllabus";
 import { readCapped } from "./webpage";
@@ -85,16 +85,19 @@ async function courseModules(origin: string, token: string, courseId: number) {
  * The course's pages with their text. When the Pages list is closed, or comes without text,
  * the pages that modules link to are read one at a time instead, up to a limit.
  */
-async function coursePages(origin: string, token: string, courseId: number, inModules: string[]): Promise<RawPage[]> {
-  let pages: RawPage[] = [];
+async function listPages(origin: string, token: string, courseId: number): Promise<RawPage[]> {
   try {
-    pages = await getAll<RawPage>(origin, `/api/v1/courses/${courseId}/pages?include[]=body&per_page=100`, token);
+    return await getAll<RawPage>(origin, `/api/v1/courses/${courseId}/pages?include[]=body&per_page=100`, token);
   } catch (err) {
-    if (!denied(err)) throw err;
+    if (denied(err)) return [];
+    throw err;
   }
+}
+
+async function completePages(origin: string, token: string, courseId: number, pages: RawPage[], inModules: string[]): Promise<RawPage[]> {
   const known = new Set(pages.map((p) => p.url));
   const missing = [...new Set([...inModules.filter((u) => !known.has(u)), ...pages.filter((p) => p.body === undefined).map((p) => p.url)])];
-  const read = await inBatches(missing.slice(0, MAX_PAGE_READS), 6, async (url) => {
+  const read = await inBatches(missing.slice(0, MAX_PAGE_READS), 8, async (url) => {
     try {
       return (await (await request(`${origin}/api/v1/courses/${courseId}/pages/${encodeURIComponent(url)}`, token)).json()) as RawPage;
     } catch (err) {
@@ -112,8 +115,12 @@ async function coursePages(origin: string, token: string, courseId: number, inMo
  * of that module; other pages are listed under their own title. The front page is the overview, so it's skipped here.
  */
 async function placedFiles(origin: string, token: string, courseId: number): Promise<Placed[]> {
-  const modules = await courseModules(origin, token, courseId) ?? [];
-  const pages = await coursePages(origin, token, courseId, modules.flatMap((m) => m.items.flatMap((it) => it.type === "Page" && it.page_url ? [it.page_url] : [])));
+  // Modules and the page list don't depend on each other, so they're read at the same time.
+  const [modules, listed] = await Promise.all([
+    courseModules(origin, token, courseId).then((m) => m ?? []),
+    listPages(origin, token, courseId),
+  ]);
+  const pages = await completePages(origin, token, courseId, listed, modules.flatMap((m) => m.items.flatMap((it) => it.type === "Page" && it.page_url ? [it.page_url] : [])));
   const byUrl = new Map(pages.map((p) => [p.url, p]));
   const out: Placed[] = [];
   const used = new Set<string>();
@@ -163,7 +170,7 @@ export async function listCourseFiles(
   const placeOf = new Map(placed.map((m) => [m.id, m]));
   const files = (raw ?? []).filter((f) => !f.hidden_for_user).map((f) => toFile(f, placeOf.get(f.id)));
   const listed = new Set((raw ?? []).map((f) => f.id));
-  const extra = await inBatches(placed.filter((m) => !listed.has(m.id)), 6, async (m) => {
+  const extra = await inBatches(placed.filter((m) => !listed.has(m.id)), 8, async (m) => {
     try {
       const meta = (await (await request(`${origin}/api/v1/courses/${courseId}/files/${m.id}`, token)).json()) as RawFile;
       return toFile(meta, m);
@@ -173,6 +180,35 @@ export async function listCourseFiles(
     }
   });
   return { files: [...files, ...extra], modules: [...new Set(placed.map((m) => m.module))] };
+}
+
+/** Older lists are dropped, so a course nobody opens doesn't sit in memory. */
+const FILES_KEEP_MS = 24 * 60 * 60 * 1000;
+const filesCache = new Map<string, { at: number; value: CourseFiles }>();
+const filesLoading = new Map<string, Promise<CourseFiles>>();
+
+/** Forgets every remembered file list, such as when Canvas is connected to another account. */
+export const forgetCourseFiles = () => { filesCache.clear(); filesLoading.clear(); };
+
+/**
+ * The course's file list, remembered in memory for a day so opening a course again is instant.
+ * With fresh, Canvas is asked again. Two requests for the same course share one fetch.
+ */
+export async function courseFiles(domain: string, token: string, courseId: number, fresh = false, now = Date.now()): Promise<CourseFiles> {
+  const key = `${domain}|${courseId}`;
+  const hit = filesCache.get(key);
+  if (!fresh && hit && now - hit.at < FILES_KEEP_MS) return hit.value;
+  const running = filesLoading.get(key);
+  if (running) return running;
+  const load = listCourseFiles(domain, token, courseId)
+    .then((list) => {
+      const value = { ...list, fetchedAt: new Date().toISOString() };
+      if (filesLoading.get(key) === load) filesCache.set(key, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => { if (filesLoading.get(key) === load) filesLoading.delete(key); });
+  filesLoading.set(key, load);
+  return load;
 }
 
 /**

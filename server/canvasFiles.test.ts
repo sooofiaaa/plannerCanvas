@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { syncCanvas } from "./canvas";
-import { downloadCourseFile, linkedFiles, listCourseFiles } from "./canvasFiles";
+import { courseFiles, downloadCourseFile, forgetCourseFiles, linkedFiles, listCourseFiles } from "./canvasFiles";
 
 afterEach(() => { vi.unstubAllGlobals(); delete process.env.CANVAS_DEV_ORIGIN; });
 
@@ -168,5 +168,38 @@ describe("Canvas files", () => {
     vi.stubGlobal("fetch", fetch);
     await expect(downloadCourseFile("canvas.test", "tok", 5, 1)).rejects.toThrow(/PDF, DOCX, TXT and MD/);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("remembered file lists", () => {
+  const canvas = () => {
+    process.env.CANVAS_DEV_ORIGIN = "https://canvas.test";
+    let lists = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/files?")) { lists++; return json([{ id: lists, display_name: `F${lists}.pdf`, size: 1, url: "u" }]); }
+      return json([]);
+    }));
+    return () => lists;
+  };
+  afterEach(() => forgetCourseFiles());
+
+  it("asks Canvas once, shares a fetch already running, and asks again when told to", async () => {
+    const lists = canvas();
+    const [a, b] = await Promise.all([courseFiles("canvas.test", "tok", 5), courseFiles("canvas.test", "tok", 5)]);
+    expect(lists()).toBe(1);
+    expect(b).toBe(a);
+    expect((await courseFiles("canvas.test", "tok", 5)).files[0].name).toBe("F1.pdf");
+    expect(lists()).toBe(1);
+    const fresh = await courseFiles("canvas.test", "tok", 5, true);
+    expect([lists(), fresh.files[0].name, typeof fresh.fetchedAt]).toEqual([2, "F2.pdf", "string"]);
+  });
+  it("forgets lists after a day, and when Canvas is reconnected", async () => {
+    const lists = canvas();
+    await courseFiles("canvas.test", "tok", 5);
+    await courseFiles("canvas.test", "tok", 5, false, Date.now() + 25 * 60 * 60 * 1000);
+    expect(lists()).toBe(2);
+    forgetCourseFiles();
+    await courseFiles("canvas.test", "tok", 5);
+    expect(lists()).toBe(3);
   });
 });

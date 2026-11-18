@@ -257,6 +257,11 @@ export interface CanvasFile {
   /** The page it's linked from, when that page sits in the module above. */
   page?: string;
 }
+
+/** A course's file list. The server remembers it for a while, so it says when it was fetched. */
+export interface CourseFiles { files: CanvasFile[]; modules: string[]; fetchedAt: string }
+/** A file list younger than this is used without asking Canvas again. */
+export const FILES_FRESH_MS = 10 * 60 * 1000;
 export interface CanvasAnnouncement {
   canvasId: number;
   courseCanvasId: number;

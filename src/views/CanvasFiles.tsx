@@ -1,5 +1,5 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import type { CanvasFile, Course } from "../../shared/types";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { FILES_FRESH_MS, type CanvasFile, type Course, type CourseFiles } from "../../shared/types";
 import { fmtDay, localDay } from "../lib/dates";
 import { api, useStore } from "../store";
 import { Btn, Empty } from "../ui/kit";
@@ -13,7 +13,45 @@ function size(bytes: number): string {
   return `${(bytes / 1024 / 1024).toLocaleString("en-GB", { maximumFractionDigits: 1 })} MB`;
 }
 
-type State = { name: "loading" } | { name: "error"; message: string } | { name: "ready"; files: CanvasFile[]; modules: string[] };
+export type FilesState =
+  | { name: "loading" }
+  | { name: "error"; message: string }
+  /** checking: asking Canvas for a newer list in the background. problem: that check failed. */
+  | ({ name: "ready"; checking: boolean; problem?: string } & CourseFiles);
+
+/**
+ * A course's Canvas files. The server remembers each list, so it shows at once; a list older than
+ * ten minutes is then checked against Canvas in the background and swapped in when it arrives.
+ */
+export function useCourseFiles(canvasId: number | undefined, enabled = true) {
+  const [state, setState] = useState<FilesState>({ name: "loading" });
+  const request = useRef(0);
+  const load = useCallback((fresh: boolean) => {
+    if (canvasId === undefined || !enabled) return;
+    const n = ++request.current;
+    setState((s) => (s.name === "ready" ? { ...s, checking: true, problem: undefined } : { name: "loading" }));
+    api<CourseFiles>(`/api/canvas/courses/${canvasId}/files${fresh ? "?fresh=1" : ""}`)
+      .then((list) => {
+        if (n !== request.current) return;
+        const stale = !fresh && Date.now() - Date.parse(list.fetchedAt) > FILES_FRESH_MS;
+        setState({ name: "ready", checking: false, ...list });
+        if (stale) load(true);
+      })
+      .catch((err: Error) => {
+        if (n !== request.current) return;
+        setState((s) => (s.name === "ready" ? { ...s, checking: false, problem: err.message } : { name: "error", message: err.message }));
+      });
+  }, [canvasId, enabled]);
+  useEffect(() => { load(false); return () => { request.current++; }; }, [load]);
+  return { state, refresh: () => load(true) };
+}
+
+/** "just now", "5 min ago", "2 h ago". */
+export function fetchedAgo(iso: string, now = Date.now()): string {
+  const min = Math.round((now - Date.parse(iso)) / 60_000);
+  if (min < 1) return "just now";
+  return min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
+}
 type Order = "newest" | "module";
 
 /** What was opened last time in this course's Files tab. */
@@ -49,25 +87,16 @@ function byPage(files: CanvasFile[]): { page?: string; files: CanvasFile[] }[] {
 export function CanvasFilesTab({ course }: { course: Course }) {
   const connected = useStore((s) => s.status?.canvas.connected);
   const domain = useStore((s) => s.status?.canvas.domain);
-  const [state, setState] = useState<State>({ name: "loading" });
+  const canvasId = course.canvasId;
+  const { state, refresh } = useCourseFiles(canvasId, !!connected);
   const [showAll, setShowAll] = useState(false);
   const [making, setMaking] = useState<CanvasFileRef | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const canvasId = course.canvasId;
   const [opened, setOpened] = useState<Record<string, boolean>>(() => remembered(canvasId));
   const setOpen = (next: Record<string, boolean>) => {
     setOpened(next);
     try { localStorage.setItem(`burrow.files.${canvasId}`, JSON.stringify(next)); } catch { /* only a convenience */ }
   };
-
-  const load = useCallback(() => {
-    if (canvasId === undefined || !connected) return;
-    setState({ name: "loading" });
-    api<{ files: CanvasFile[]; modules: string[] }>(`/api/canvas/courses/${canvasId}/files`)
-      .then(({ files, modules }) => setState({ name: "ready", files, modules }))
-      .catch((err: Error) => setState({ name: "error", message: err.message }));
-  }, [canvasId, connected]);
-  useEffect(load, [load]);
 
   if (canvasId === undefined) {
     return <Empty critter={course.critter} mood="sleepy"><strong>Not linked to Canvas</strong>Files show up here for courses that come from a Canvas sync.</Empty>;
@@ -80,7 +109,7 @@ export function CanvasFilesTab({ course }: { course: Course }) {
     return (
       <div className="stack">
         <div className="err" role="alert">{state.message}</div>
-        <div><Btn icon="sync" onClick={load}>Try again</Btn></div>
+        <div><Btn icon="sync" onClick={refresh}>Try again</Btn></div>
       </div>
     );
   }
@@ -121,8 +150,12 @@ export function CanvasFilesTab({ course }: { course: Course }) {
     <div className="stack">
       <div className="row between">
         <span className="small">Make flashcards straight from your course's slides and notes, wherever the course keeps them: Files, Modules, Pages or the overview.</span>
-        <Btn icon="sync" onClick={load}>Refresh</Btn>
+        <div className="row">
+          <span className="small muted" role="status">{state.checking ? "Checking Canvas for new files…" : `Listed ${fetchedAgo(state.fetchedAt)}`}</span>
+          <Btn icon="sync" onClick={refresh} disabled={state.checking}>Refresh</Btn>
+        </div>
       </div>
+      {state.problem && <div className="warn">Couldn't check Canvas for new files, so this is the list from {fetchedAgo(state.fetchedAt)}: {state.problem}</div>}
       <div className="row">
         {inModules && (
           <div className="seg" role="group" aria-label="Order">
