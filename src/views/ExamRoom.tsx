@@ -7,6 +7,7 @@ import { api, go, uid, useStore } from "../store";
 import { MathText } from "../ui/MathText";
 import { Critter, Icon } from "../ui/Pixel";
 import { Btn, ConfirmDialog, CourseSelect, CourseTag, Dialog, Empty, Field, Win } from "../ui/kit";
+import { appendSource, CanvasFilePicker, sourceName, type ExamSource } from "./CanvasFilePicker";
 import { QuestionsEditor } from "./ExamQuestions";
 
 const pct = (r: number | null) => (r === null ? "–" : `${Math.round(r * 100)}%`);
@@ -194,14 +195,14 @@ function AddExam({ defaultCourse, onClose }: { defaultCourse?: string; onClose: 
     onClose();
   };
 
-  async function read(file: File, answers?: File) {
+  async function read(file: ExamSource, answers?: ExamSource) {
     const course = courses.find((c) => c.id === courseId);
     const form = new FormData();
-    form.append("file", file);
-    if (answers) form.append("solutions", answers);
+    appendSource(form, "file", file);
+    if (answers) appendSource(form, "solutions", answers);
     form.append("courseName", course ? [course.code, course.name].filter(Boolean).join(" ") : "");
     form.append("topics", JSON.stringify(courseTopics(exams, courseId)));
-    setStage({ name: "reading", fileName: file.name, withAnswers: !!answers });
+    setStage({ name: "reading", fileName: sourceName(file), withAnswers: !!answers });
     try {
       const result = await api<ExamReadResult>("/api/exams/read", { method: "POST", body: form });
       pending.current = [result.fileId, result.solutions?.fileId].filter((x): x is string => !!x);
@@ -239,41 +240,72 @@ function AddExam({ defaultCourse, onClose }: { defaultCourse?: string; onClose: 
 
 const ACCEPT = ".pdf,.docx,.txt,.md";
 
-/** A drop zone for one file. Shows the chosen file once picked. */
-function FileDrop({ title, hint, file, onFile }: { title: string; hint: string; file?: File; onFile: (f?: File) => void }) {
+/** A drop zone for one file, with a way to pick it from Canvas instead. Shows the chosen file once picked. */
+function FileDrop({ title, hint, file, onFile, onCanvas }: {
+  title: string; hint: string; file?: ExamSource; onFile: (f?: ExamSource) => void; onCanvas?: () => void;
+}) {
   const [over, setOver] = useState(false);
-  const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f); };
+  const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile({ kind: "upload", file: f }); };
   if (file) {
     return (
       <div className="drop drop-done">
         <Icon name="exam" size={36} />
-        <strong>{file.name}</strong>
+        <strong>{sourceName(file)}</strong>
+        {file.kind === "canvas" && <span className="small muted">From Canvas</span>}
         <button type="button" className="linkish small" onClick={() => onFile(undefined)}>Choose another file</button>
       </div>
     );
   }
   return (
-    <label className={`drop ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
-      <input type="file" accept={ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
-      <Icon name="upload" size={40} />
-      <strong style={{ fontFamily: "var(--pixel)", fontSize: 18 }}>{title}</strong>
-      <span className="muted small">{hint}</span>
-    </label>
+    <div className="drop-slot">
+      <label className={`drop ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
+        <input type="file" accept={ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile({ kind: "upload", file: f }); }} />
+        <Icon name="upload" size={40} />
+        <strong style={{ fontFamily: "var(--pixel)", fontSize: 18 }}>{title}</strong>
+        <span className="muted small">{hint}</span>
+      </label>
+      {onCanvas && <Btn icon="book" onClick={onCanvas}>Choose from Canvas</Btn>}
+    </div>
   );
+}
+
+/** The Canvas course to pick files from, when the chosen course came from Canvas and Canvas is connected. */
+function useCanvasCourse(courseId: string): number | undefined {
+  const canvasId = useStore((s) => s.ws.courses.find((c) => c.id === courseId)?.canvasId);
+  const connected = useStore((s) => s.status?.canvas.connected);
+  return connected ? canvasId : undefined;
 }
 
 function ChooseExam({ error, aiReady, courseId, setCourseId, onRead, onManual }: {
   error?: string; aiReady: boolean; courseId: string; setCourseId: (id: string) => void;
-  onRead: (exam: File, answers?: File) => void; onManual: () => void;
+  onRead: (exam: ExamSource, answers?: ExamSource) => void; onManual: () => void;
 }) {
-  const [exam, setExam] = useState<File>();
-  const [answers, setAnswers] = useState<File>();
+  const [exam, setExam] = useState<ExamSource>();
+  const [answers, setAnswers] = useState<ExamSource>();
+  const [picking, setPicking] = useState<"exam" | "answers" | null>(null);
+  const canvasCourse = useCanvasCourse(courseId);
+  // Canvas files belong to one course, so they're dropped when the course changes.
+  const pickCourse = (id: string) => {
+    if (exam?.kind === "canvas") setExam(undefined);
+    if (answers?.kind === "canvas") setAnswers(undefined);
+    setCourseId(id);
+  };
+
+  if (picking && canvasCourse !== undefined) {
+    return (
+      <CanvasFilePicker
+        courseCanvasId={canvasCourse} want={picking} onCancel={() => setPicking(null)}
+        onPick={(s) => { (picking === "exam" ? setExam : setAnswers)(s); setPicking(null); }}
+      />
+    );
+  }
+  const fromCanvas = (which: "exam" | "answers") => canvasCourse === undefined ? undefined : () => setPicking(which);
   return (
     <div className="stack">
-      <div className="form-grid"><Field label="Course"><CourseSelect value={courseId} onChange={setCourseId} /></Field></div>
+      <div className="form-grid"><Field label="Course"><CourseSelect value={courseId} onChange={pickCourse} /></Field></div>
       <div className="drop-pair">
-        <FileDrop title="The exam" hint="PDF, DOCX, TXT or MD, up to 20 MB" file={exam} onFile={setExam} />
-        <FileDrop title="Answer sheet (optional)" hint="Answers or worked solutions, to check your work" file={answers} onFile={setAnswers} />
+        <FileDrop title="The exam" hint="PDF, DOCX, TXT or MD, up to 20 MB" file={exam} onFile={setExam} onCanvas={fromCanvas("exam")} />
+        <FileDrop title="Answer sheet (optional)" hint="Answers or worked solutions, to check your work" file={answers} onFile={setAnswers} onCanvas={fromCanvas("answers")} />
       </div>
       {!aiReady && <div className="warn">Without a Claude API key, Burrow keeps the files and you type in the question numbers and topics yourself. <a href="#/settings">Add a key in Settings</a> to have them filled in.</div>}
       {error && <div className="err" role="alert">{error}</div>}
@@ -354,10 +386,13 @@ function AnswerSheet({ exam, edit }: { exam: Exam; edit: (fn: (e: Exam) => void)
   const [error, setError] = useState<string>();
   const [warnings, setWarnings] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const canvasCourse = useCanvasCourse(exam.courseId);
+  const [picking, setPicking] = useState(false);
 
-  async function upload(f: File) {
+  async function upload(f: ExamSource) {
+    setPicking(false);
     const form = new FormData();
-    form.append("solutions", f);
+    appendSource(form, "solutions", f);
     form.append("questions", JSON.stringify(exam.questions.map((q) => ({ label: q.label, summary: q.summary }))));
     setBusy(true); setError(undefined); setWarnings([]);
     try {
@@ -398,8 +433,10 @@ function AnswerSheet({ exam, edit }: { exam: Exam; edit: (fn: (e: Exam) => void)
             <Btn disabled={busy} onClick={remove}>Remove</Btn>
           </>
         ) : <Btn icon="upload" disabled={busy} onClick={() => input.current?.click()}>Add an answer sheet</Btn>}
-        <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
+        {canvasCourse !== undefined && !picking && <Btn icon="book" disabled={busy} onClick={() => setPicking(true)}>{exam.solutionFileId ? "Replace from Canvas" : "Choose from Canvas"}</Btn>}
+        <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload({ kind: "upload", file: f }); }} />
       </div>
+      {picking && canvasCourse !== undefined && <CanvasFilePicker courseCanvasId={canvasCourse} want="answers" onPick={(s) => void upload(s)} onCancel={() => setPicking(false)} />}
       {busy && <p className="small muted" role="status">{aiReady ? "Pip is reading the answers…" : "Uploading…"}</p>}
       {!busy && !exam.solutionFileId && <p className="small muted">Answers or worked solutions, so you can check your work while you mark it.{aiReady ? " Claude copies each question's answer into the list below." : ""}</p>}
       {error && <div className="err" role="alert">{error}</div>}

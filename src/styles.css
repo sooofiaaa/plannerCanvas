@@ -628,6 +628,14 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
 .q-edit-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 64px auto; gap: 4px 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--shade); }
 .q-summary, .q-answer-input, .q-preview { grid-column: 2 / 4; }
 .q-preview { padding: 4px 8px; background: #fff; border: 1px dashed var(--shade); }
+.drop-slot { display: flex; flex-direction: column; gap: 8px; }
+.drop-slot > .drop { flex: 1; }
+.drop-slot > .btn { align-self: center; }
+.picker input[type="search"] { width: 100%; }
+.pick-list { max-height: 50vh; overflow-y: auto; border: 2px solid var(--ink); background: #fff; }
+.pick-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 10px; text-align: left; background: none; border: 0; border-bottom: 1px dashed var(--shade); cursor: pointer; color: var(--ink); font: inherit; overflow-wrap: anywhere; }
+.pick-list li:last-child .pick-row { border-bottom: 0; }
+.pick-row:hover, .pick-row:focus-visible { background: var(--yellow); }
 .drop-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .drop-done, .drop-done:hover { cursor: default; background: #eefbec; border-style: solid; overflow-wrap: anywhere; }
 .timer-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }

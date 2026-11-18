@@ -6,7 +6,7 @@ import { Btn, Empty } from "../ui/kit";
 import { CardsFromFile, type CanvasFileRef } from "./CardsFromFile";
 
 /** The file types Claude can read for flashcards. */
-const READABLE = /\.(pdf|docx|txt|md)$/i;
+export const READABLE = /\.(pdf|docx|txt|md)$/i;
 
 function size(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;

@@ -163,15 +163,29 @@ async function examUpload(file: unknown): Promise<Upload & { ext: string }> {
   return { name: file.name, ext: file.name.toLowerCase().split(".").pop()!, bytes: new Uint8Array(await file.arrayBuffer()) };
 }
 
+/**
+ * An uploaded file, or a file from the course's Canvas given as "canvas:<course id>:<file id>",
+ * which is downloaded here. Undefined when neither was sent.
+ */
+async function examSource(value: unknown): Promise<(Upload & { ext: string }) | undefined> {
+  if (value instanceof File) return examUpload(value);
+  const ids = typeof value === "string" ? value.match(/^canvas:(\d{1,15}):(\d{1,15})$/) : null;
+  if (!ids) return undefined;
+  const { canvas } = await loadSecrets();
+  if (!canvas) throw new SyllabusError("Connect Canvas in Settings first.", 400);
+  const file = await downloadCourseFile(canvas.domain, canvas.token, Number(ids[1]), Number(ids[2]));
+  return { ...file, ext: file.name.toLowerCase().split(".").pop()! };
+}
+
 function jsonList(value: unknown): unknown[] {
   try { const v = JSON.parse(String(value ?? "[]")); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
-/** Stores an old exam, and its answer sheet if given. With a Claude key, also lists the questions and answers. */
+/** Stores an old exam, and its answer sheet if given, each uploaded or taken from Canvas. With a Claude key, also lists the questions and answers. */
 app.post("/api/exams/read", async (c) => {
   const form = await c.req.parseBody();
-  const exam = await examUpload(form.file);
-  const solutions = form.solutions instanceof File ? await examUpload(form.solutions) : undefined;
+  const [exam, solutions] = await Promise.all([examSource(form.file), examSource(form.solutions)]);
+  if (!exam) throw new SyllabusError("Please choose a file.", 400);
   const topics = jsonList(form.topics).filter((t): t is string => typeof t === "string");
   const courseName = typeof form.courseName === "string" ? form.courseName : undefined;
   const { anthropicKey } = await loadSecrets();
@@ -185,7 +199,8 @@ app.post("/api/exams/read", async (c) => {
 /** Stores an answer sheet for a saved exam. With a Claude key, also matches an answer to each question. */
 app.post("/api/exams/solutions", async (c) => {
   const form = await c.req.parseBody();
-  const solutions = await examUpload(form.solutions);
+  const solutions = await examSource(form.solutions);
+  if (!solutions) throw new SyllabusError("Please choose a file.", 400);
   const questions = jsonList(form.questions)
     .filter((q): q is { label: string; summary?: unknown } => typeof q === "object" && q !== null && typeof (q as { label?: unknown }).label === "string")
     .map((q) => ({ label: q.label, summary: typeof q.summary === "string" ? q.summary : undefined }));
