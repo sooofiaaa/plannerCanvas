@@ -283,6 +283,6 @@ export interface CanvasSyncPayload {
 
 export interface ConnectionStatus {
   canvas: { connected: boolean; domain?: string; userName?: string };
-  ai: { configured: boolean; model: string };
+  ai: { configured: boolean; model: string; cardsModel?: string };
   timeedit: { connected: boolean; host?: string };
 }

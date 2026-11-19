@@ -1,9 +1,15 @@
-import { useState } from "react";
-import { dayNumber, dayOf, fmtDay, monthGrid, monthLabel, sessionsOnDay, shiftMonth, today } from "../lib/dates";
+import { useRef, useState } from "react";
+import { dayNumber, dayOf, dueParts, fmtDay, monthGrid, monthLabel, sessionsOnDay, shiftMonth, startTime, today } from "../lib/dates";
 import { useStore } from "../store";
 import { Btn, TaskRow, Win } from "../ui/kit";
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** A deadline's time on its chip. Most Canvas deadlines are 23:59, which only says "end of the day", so it's left off. */
+const chipTime = (due?: string) => {
+  const { time } = dueParts(due);
+  return time === "23:59" ? "" : time;
+};
 
 export function CalendarView({ initialDay }: { initialDay?: string }) {
   const ws = useStore((s) => s.ws);
@@ -16,6 +22,15 @@ export function CalendarView({ initialDay }: { initialDay?: string }) {
 
   const tasksOn = (day: string) => ws.tasks.filter((t) => t.due && dayOf(t.due) === day);
   const sessionsOn = (day: string) => sessionsOnDay(ws.lectures, ws.tasks, day);
+  const details = useRef<HTMLDivElement>(null);
+  /** The day's list sits under the month, often off screen, so it's brought into view. */
+  const pick = (day: string) => {
+    setSelected(day);
+    requestAnimationFrame(() => {
+      const box = details.current?.getBoundingClientRect();
+      if (box && box.top > window.innerHeight - 120) details.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
 
   return (
     <>
@@ -35,24 +50,35 @@ export function CalendarView({ initialDay }: { initialDay?: string }) {
             const tasks = tasksOn(day).filter((t) => !t.done);
             const sessions = sessionsOn(day);
             const count = tasks.length + sessions.length;
-            const shown = [...tasks.map((t) => ({ id: t.id, title: t.title, courseId: t.courseId, session: false })),
-              ...sessions.map((l) => ({ id: l.id, title: l.title, courseId: l.courseId, session: true }))].slice(0, 3);
+            // Classes first, by start time, then deadlines, as the day runs.
+            const shown = [...sessions.map((l) => ({ id: l.id, title: l.title, courseId: l.courseId, session: true, time: startTime(l.time) })),
+              ...tasks.map((t) => ({ id: t.id, title: t.title, courseId: t.courseId, session: false, time: chipTime(t.due) }))].slice(0, 3);
             return (
               <button
                 key={day}
                 className={`cal-cell ${day.slice(0, 7) !== month ? "other" : ""} ${day === now ? "today" : ""} ${day === selected ? "sel" : ""}`}
                 aria-label={`${fmtDay(day)}, ${count} item${count === 1 ? "" : "s"}`}
                 aria-pressed={day === selected}
-                onClick={() => setSelected(day)}
+                onClick={() => pick(day)}
               >
                 <span className="cal-num">{dayNumber(day)}</span>
-                {shown.map((e) => <span key={e.id} className={`cal-ev ${e.session ? "session" : ""}`} data-color={colorOf(e.courseId)}>{e.title}</span>)}
+                {shown.map((e) => (
+                  <span key={e.id} className={`cal-ev ${e.session ? "session" : ""}`} data-color={colorOf(e.courseId)}>
+                    {e.time && <b className="cal-time">{e.time}</b>}{e.title}
+                  </span>
+                ))}
                 {count > 3 && <span className="cal-more">+{count - 3} more</span>}
               </button>
             );
           })}
         </div>
+        <div className="cal-key small muted" aria-hidden>
+          <span><i className="cal-ev" /> Deadline</span>
+          <span><i className="cal-ev session" /> Class</span>
+          <span>Click a day to see everything on it.</span>
+        </div>
       </Win>
+      <div ref={details} className="cal-details">
       <Win title={fmtDay(selected)} icon="clock" color="yellow">
         {tasksOn(selected).length + sessionsOn(selected).length === 0 ? <p className="muted">Nothing on this day.</p> : (
           <>
@@ -76,6 +102,7 @@ export function CalendarView({ initialDay }: { initialDay?: string }) {
           </>
         )}
       </Win>
+      </div>
     </>
   );
 }

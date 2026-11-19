@@ -46,9 +46,13 @@ interface Store {
   status: ConnectionStatus | null;
   syncing: boolean;
   toast: string | null;
+  /** Puts back what the toast reports, like a deleted task. */
+  toastUndo?: () => void;
+  /** Counts toasts, so a new one with the same text still gets its own timer. */
+  toastId: number;
   update: (fn: (draft: Workspace) => void) => void;
   replace: (ws: Workspace) => void;
-  setToast: (t: string | null) => void;
+  setToast: (t: string | null, undo?: () => void) => void;
   load: () => Promise<void>;
   refreshStatus: () => Promise<void>;
   setStatus: (s: ConnectionStatus) => void;
@@ -63,9 +67,10 @@ export const useStore = create<Store>((set, get) => ({
   status: null,
   syncing: false,
   toast: null,
+  toastId: 0,
   update: (fn) => set((s) => ({ ws: produce(s.ws, fn) })),
   replace: (ws) => set({ ws }),
-  setToast: (toast) => set({ toast }),
+  setToast: (toast, undo) => set((s) => ({ toast, toastUndo: undo, toastId: s.toastId + 1 })),
   setStatus: (status) => set({ status }),
   load: async () => {
     try {
@@ -107,7 +112,8 @@ export const useStore = create<Store>((set, get) => ({
         messages.push(`TimeEdit: ${(err as Error).message}`);
       }
     }
-    set({ syncing: false, toast: messages.join(" ") || "Connect Canvas or TimeEdit in Settings to sync." });
+    set({ syncing: false });
+    get().setToast(messages.join(" ") || "Connect Canvas or TimeEdit in Settings to sync.");
   },
 }));
 

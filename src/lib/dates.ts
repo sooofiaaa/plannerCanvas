@@ -89,6 +89,9 @@ function clockTimes(time?: string): string[] {
   return (time ?? "").match(/\d{1,2}[:.]\d{2}/g)?.map((t) => t.replace(".", ":").padStart(5, "0")) ?? [];
 }
 
+/** When a class starts, as "10:15", or "" when its time isn't known. */
+export const startTime = (time?: string) => clockTimes(time)[0] ?? "";
+
 /** Orders classes by day, then by start time. Classes without a date or time go last. */
 export function byDateTime(a: { date?: string; time?: string }, b: { date?: string; time?: string }): number {
   return (a.date ?? "9").localeCompare(b.date ?? "9") || (clockTimes(a.time)[0] ?? "9").localeCompare(clockTimes(b.time)[0] ?? "9");
@@ -121,4 +124,18 @@ export function bucketOf(due?: string): Bucket {
   if (n === 0) return "Today";
   if (n === 1) return "Tomorrow";
   return n <= 7 ? "Next 7 days" : "Later";
+}
+
+/** A deadline split for date and time inputs. The time is empty for a date-only deadline. */
+export function dueParts(due?: string): { date: string; time: string } {
+  if (!due) return { date: "", time: "" };
+  if (isDateOnly(due)) return { date: due, time: "" };
+  const d = new Date(due);
+  return { date: localDay(d), time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) };
+}
+
+/** The other way: a date alone stays date-only, a date with a time becomes a full timestamp. */
+export function joinDue(date: string, time: string): string | undefined {
+  if (!date) return undefined;
+  return time ? new Date(`${date}T${time}`).toISOString() : date;
 }

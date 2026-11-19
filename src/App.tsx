@@ -13,15 +13,16 @@ import { ManageCoursesView } from "./views/ManageCoursesView";
 import { GradesView } from "./views/GradesView";
 import { ExamDetail, ExamPractice, ExamRoom } from "./views/ExamRoom";
 
-const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
-  { href: "#/", key: "", label: "Desktop", icon: "home" },
-  { href: "#/calendar", key: "calendar", label: "Calendar", icon: "calendar" },
+/** short is the label on a phone, where all eight have to fit in one row. */
+const NAV: { href: string; key: string; label: string; short?: string; icon: IconName }[] = [
+  { href: "#/", key: "", label: "Desktop", short: "Home", icon: "home" },
+  { href: "#/calendar", key: "calendar", label: "Calendar", short: "Cal", icon: "calendar" },
   { href: "#/tasks", key: "tasks", label: "Tasks", icon: "tasks" },
   { href: "#/notes", key: "notes", label: "Notes", icon: "note" },
-  { href: "#/cards", key: "cards", label: "Flashcards", icon: "cards" },
-  { href: "#/exams", key: "exams", label: "Exam room", icon: "exam" },
+  { href: "#/cards", key: "cards", label: "Flashcards", short: "Cards", icon: "cards" },
+  { href: "#/exams", key: "exams", label: "Exam room", short: "Exams", icon: "exam" },
   { href: "#/grades", key: "grades", label: "Grades", icon: "star" },
-  { href: "#/settings", key: "settings", label: "Settings", icon: "gear" },
+  { href: "#/settings", key: "settings", label: "Settings", short: "Setup", icon: "gear" },
 ];
 
 function Clock() {
@@ -75,17 +76,20 @@ function Taskbar() {
 
 function Toast() {
   const toast = useStore((s) => s.toast);
+  const undo = useStore((s) => s.toastUndo);
+  const id = useStore((s) => s.toastId);
   const setToast = useStore((s) => s.setToast);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 7000);
+    const t = setTimeout(() => setToast(null), undo ? 10_000 : 7000);
     return () => clearTimeout(t);
-  }, [toast, setToast]);
+  }, [toast, undo, id, setToast]);
   if (!toast) return null;
   return (
     <div className="toast" role="status">
       <Critter kind="bunny" size={28} mood="happy" />
       <span>{toast}</span>
+      {undo && <Btn onClick={() => { undo(); setToast(null); }}>Undo</Btn>}
       <button className="mini" aria-label="Dismiss" onClick={() => setToast(null)}>×</button>
     </div>
   );
@@ -142,7 +146,8 @@ export default function App() {
         {NAV.map((n) => (
           <a key={n.key} className="desk-icon" href={n.href} aria-current={section === n.key ? "page" : undefined}>
             <Icon name={n.icon} size={40} />
-            <span>{n.label}</span>
+            <span className="lbl-long">{n.label}</span>
+            <span className="lbl-short" aria-hidden>{n.short ?? n.label}</span>
           </a>
         ))}
       </nav>

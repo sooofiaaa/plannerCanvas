@@ -129,13 +129,13 @@ function AiCard() {
     } catch (err) { setError((err as Error).message); }
   }
   return (
-    <Win title="Syllabus reading" icon="key" color="lilac">
+    <Win title="Claude" icon="key" color="lilac">
       <div className="stack">
         <div className="row">
           <span className={`status-pill ${status?.ai.configured ? "ok" : ""}`}>{status?.ai.configured ? "Claude is on" : "Quick scan only"}</span>
-          {status?.ai.configured && <span className="small muted">{status.ai.model}</span>}
+          {status?.ai.configured && <span className="small muted">{status.ai.model}{status.ai.cardsModel && status.ai.cardsModel !== status.ai.model ? `, ${status.ai.cardsModel} for flashcards` : ""}</span>}
         </div>
-        <p className="small">With a Claude API key, Pip reads full syllabi in Swedish or English, including scanned PDFs. Documents are sent to Anthropic's API to be read.</p>
+        <p className="small">With a Claude API key, Pip reads full syllabi in Swedish or English, including scanned PDFs, turns old exams into practice runs and makes flashcards from your slides. Files are sent to Anthropic's API to be read, and each one is billed to your API account. Flashcards use a cheaper model and cost the least.</p>
         <form className="stack" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void save(key); }}>
           <Field label="Claude API key" hint={<>Create one at <a href="https://platform.claude.com" target="_blank" rel="noreferrer noopener">platform.claude.com</a>. Stored only on this computer.</>}>
             <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />

@@ -94,6 +94,7 @@ svg { display: block; flex: none; }
   border: 2px dashed transparent;
 }
 .desk-icon span { padding: 1px 5px; background: rgba(255, 250, 243, .85); }
+.desk-icon .lbl-short, .tab-pick { display: none; }
 .desk-icon:hover { border-color: var(--ink-soft); }
 .desk-icon:hover svg { transform: translateY(-2px); }
 .desk-icon[aria-current="page"] span { background: var(--ink); color: #fff; }
@@ -258,8 +259,8 @@ input:not([type="checkbox"]):not([type="file"]), select, textarea {
 .is-late .task-due strong { color: var(--danger); }
 .is-today .task-due strong { align-self: flex-end; background: var(--yellow); padding: 0 5px; }
 @media (hover: hover) {
-  .task .mini[aria-label^="Delete"] { opacity: 0; }
-  .task:hover .mini[aria-label^="Delete"], .task .mini[aria-label^="Delete"]:focus-visible { opacity: 1; }
+  .task .mini:is([aria-label^="Delete"], [aria-label^="Edit"]) { opacity: 0; }
+  .task:hover .mini, .task .mini:focus-visible { opacity: 1; }
 }
 
 /* Dashboard */
@@ -383,6 +384,12 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
 }
 .cal-ev.session { font-weight: 500; background: var(--c-soft); border-style: dashed; }
 .cal-more { font-size: 11px; color: var(--ink-soft); }
+.cal-time { font-weight: 700; margin-right: 4px; }
+.cal-key { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 8px; }
+.cal-key span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-key .cal-ev { display: inline-block; width: 22px; height: 12px; padding: 0; background: var(--face); }
+.cal-key .cal-ev.session { background: #fff; }
+.cal-details { scroll-margin-top: 12px; }
 
 /* Notes */
 .notes { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -520,12 +527,16 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
   .desk { grid-template: "main" 1fr "icons" auto "bar" auto / minmax(0, 1fr); }
   .desk-main { padding: 12px; }
   .desk-icons {
-    flex-direction: row; overflow-x: auto; padding: 4px 6px; gap: 2px;
+    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); padding: 4px 2px; gap: 0;
     background: var(--paper); border-top: 2px solid var(--ink);
   }
-  .desk-icon { flex: 1; min-width: 56px; padding: 3px 0; font-size: 11px; }
-  .desk-icon svg { width: 30px; height: auto; }
+  .desk-icon { min-width: 0; padding: 3px 0; font-size: 11px; gap: 2px; }
+  .desk-icon svg { width: 26px; height: auto; }
   .desk-icon span { padding: 1px 2px; }
+  .desk-icon .lbl-long { display: none; }
+  .desk-icon .lbl-short { display: inline; }
+  .tabs { display: none; }
+  .tab-pick { display: block; margin: 0 calc(var(--pad) * -1); padding: 10px var(--pad); background: var(--c-soft); border-bottom: 2px solid var(--ink); }
   .toast { bottom: 132px; }
   .tray .hide-sm, .brand-name { display: none; }
   .task { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -535,6 +546,7 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
   .session-date { grid-column: 1 / -1; }
   .cal-cell { min-height: 58px; }
   .cal-ev { height: 6px; padding: 0; color: transparent; font-size: 0; }
+  .cal-key .cal-ev { height: 8px; width: 18px; }
   .card-row { grid-template-columns: minmax(0, 1fr) auto; }
   .card-row > :nth-child(2) { grid-column: 1; grid-row: 2; }
   .review-row { grid-template-columns: auto minmax(0, 1fr); }

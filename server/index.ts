@@ -4,7 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { examFileIds } from "../shared/exams";
 import type { ConnectionStatus } from "../shared/types";
-import { draftCards } from "./cards";
+import { CARDS_MODEL, draftCards } from "./cards";
 import { courseFiles, downloadCourseFile, forgetCourseFiles } from "./canvasFiles";
 import { CanvasError, normalizeDomain, syncCanvas, verifyToken } from "./canvas";
 import { deleteExamFile, isExamFileId, loadSecrets, loadWorkspace, pruneExamFiles, readExamFile, saveExamFile, saveSecrets, saveWorkspace } from "./storage";
@@ -40,7 +40,7 @@ async function status(): Promise<ConnectionStatus> {
   const s = await loadSecrets();
   return {
     canvas: { connected: Boolean(s.canvas), domain: s.canvas?.domain, userName: s.canvas?.userName },
-    ai: { configured: Boolean(s.anthropicKey ?? process.env.ANTHROPIC_API_KEY), model: MODEL },
+    ai: { configured: Boolean(s.anthropicKey ?? process.env.ANTHROPIC_API_KEY), model: MODEL, cardsModel: CARDS_MODEL },
     timeedit: { connected: Boolean(s.timeedit), host: s.timeedit?.host },
   };
 }

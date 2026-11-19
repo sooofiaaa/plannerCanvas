@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Course, Task } from "../../shared/types";
-import { bucketOf, fmtDue, relDue } from "../lib/dates";
+import { bucketOf, dueParts, fmtDue, joinDue, relDue } from "../lib/dates";
 import { useStore } from "../store";
 import { Critter, Icon, type IconName, type Mood } from "./Pixel";
 
@@ -140,15 +140,28 @@ const KIND_LABEL: Record<Task["kind"], string> = {
 export function TaskRow({ task, showCourse = true }: { task: Task; showCourse?: boolean }) {
   const course = useStore((s) => s.ws.courses.find((c) => c.id === task.courseId));
   const update = useStore((s) => s.update);
+  const setToast = useStore((s) => s.setToast);
+  const [editing, setEditing] = useState(false);
   const bucket = task.done ? null : bucketOf(task.due);
+  const setDone = (done: boolean) => update((d) => {
+    const t = d.tasks.find((x) => x.id === task.id);
+    if (t) t.done = done;
+  });
+  const remove = () => {
+    const at = useStore.getState().ws.tasks.findIndex((t) => t.id === task.id);
+    update((d) => { d.tasks = d.tasks.filter((t) => t.id !== task.id); });
+    setToast(`Deleted “${task.title}”.`, () => update((d) => { d.tasks.splice(Math.min(at, d.tasks.length), 0, task); }));
+  };
   return (
     <li className={`task ${task.done ? "is-done" : ""} ${bucket === "Overdue" ? "is-late" : ""} ${bucket === "Today" ? "is-today" : ""}`}>
       <input
         type="checkbox" className="pix-check" checked={task.done} aria-label={`Mark ${task.title} done`}
-        onChange={(e) => update((d) => {
-          const t = d.tasks.find((x) => x.id === task.id);
-          if (t) t.done = e.target.checked;
-        })}
+        onChange={(e) => {
+          const done = e.target.checked;
+          setDone(done);
+          // A ticked task leaves most lists at once, so it can be brought back.
+          if (done) setToast(`Marked “${task.title}” done.`, () => setDone(false));
+        }}
       />
       <div className="task-main">
         <div className="task-title">{task.title}</div>
@@ -166,11 +179,60 @@ export function TaskRow({ task, showCourse = true }: { task: Task; showCourse?: 
       </div>
       <div className="task-actions">
         {task.url && <a className="mini" href={task.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${task.title} in Canvas`}>↗</a>}
+        {/* Canvas owns its assignments: a sync would undo edits, and deleted ones would come back. */}
         {task.canvasId === undefined && (
-          <button className="mini" aria-label={`Delete ${task.title}`} onClick={() => update((d) => { d.tasks = d.tasks.filter((t) => t.id !== task.id); })}>×</button>
+          <>
+            <button className="mini" aria-label={`Edit ${task.title}`} title="Edit" onClick={() => setEditing(true)}>✎</button>
+            <button className="mini" aria-label={`Delete ${task.title}`} title="Delete" onClick={remove}>×</button>
+          </>
         )}
       </div>
+      {editing && <EditTask task={task} onClose={() => setEditing(false)} />}
     </li>
+  );
+}
+
+function EditTask({ task, onClose }: { task: Task; onClose: () => void }) {
+  const update = useStore((s) => s.update);
+  const [title, setTitle] = useState(task.title);
+  const [courseId, setCourseId] = useState(task.courseId);
+  const [kind, setKind] = useState(task.kind);
+  const [weight, setWeight] = useState(task.weight ?? "");
+  const [date, setDate] = useState(dueParts(task.due).date);
+  const [time, setTime] = useState(dueParts(task.due).time);
+  return (
+    <Dialog title="Edit task" icon="tasks" onClose={onClose}>
+      <form className="stack" onSubmit={(e) => {
+        e.preventDefault();
+        if (!title.trim()) return;
+        update((d) => {
+          const t = d.tasks.find((x) => x.id === task.id);
+          if (!t) return;
+          if (t.courseId !== courseId) t.lectureId = undefined;
+          Object.assign(t, { title: title.trim(), courseId, kind, weight: weight.trim() || undefined, due: joinDue(date, time) });
+        });
+        onClose();
+      }}>
+        <Field label="Task"><input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+        <div className="form-grid">
+          <Field label="Course"><CourseSelect value={courseId} onChange={setCourseId} /></Field>
+          <Field label="Kind">
+            <select value={kind} onChange={(e) => setKind(e.target.value as Task["kind"])}>
+              {Object.entries(KIND_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </select>
+          </Field>
+          <Field label="Weight (optional)"><input value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="e.g. 10%" /></Field>
+        </div>
+        <div className="form-grid">
+          <Field label="Due"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="Time (optional)"><input type="time" value={time} disabled={!date} onChange={(e) => setTime(e.target.value)} /></Field>
+        </div>
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <Btn onClick={onClose}>Cancel</Btn>
+          <Btn type="submit" variant="primary" disabled={!title.trim()}>Save</Btn>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

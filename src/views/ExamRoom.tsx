@@ -182,7 +182,7 @@ export function ExamRoom({ courseFilter }: { courseFilter?: string }) {
       <Overview exams={exams} courses={courses} filtered={!!course} />
       <Win title="Old exams" icon="book" color="pink">
         {ws.courses.length === 0 ? <Empty mood="sleepy"><strong>Add a course first</strong>Exams belong to a course.</Empty>
-          : exams.length === 0 ? <Empty><strong>No old exams yet</strong>Download old exams from Canvas or the course web page, then add them here.</Empty>
+          : exams.length === 0 ? <Empty><strong>No old exams yet</strong>Choose Add an old exam, then pick one from the course's Canvas or upload a PDF from the course web page.</Empty>
             : <ul>{[...exams].sort((a, b) => (b.date ?? b.createdAt).localeCompare(a.date ?? a.createdAt)).map((e) => <ExamItem key={e.id} exam={e} />)}</ul>}
       </Win>
       {adding && <AddExam defaultCourse={course || ws.courses[0]?.id} onClose={() => setAdding(false)} />}

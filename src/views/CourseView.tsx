@@ -174,6 +174,12 @@ export function CourseView({ courseId, tab = "overview" }: { courseId?: string; 
         <Btn icon="upload" onClick={openUpload}>{course.syllabusFile ? "Update syllabus" : "Upload syllabus"}</Btn>
         <Btn icon="trash" onClick={() => { removeFromDesk([course.id]); go("/"); }}>Remove</Btn>
       </div>
+      {/* On a phone the nine tabs don't fit, so they become a list to pick from. */}
+      <div className="tab-pick">
+        <select aria-label="Course section" value={active} onChange={(e) => go(`/courses/${course.id}/${e.target.value}`)}>
+          {TABS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </div>
       <nav className="tabs" aria-label="Course sections">
         {TABS.map(([key, label]) => (
           <a key={key} className="tab" href={`#/courses/${course.id}/${key}`} aria-current={active === key ? "page" : undefined}>{label}</a>
@@ -238,9 +244,9 @@ export function CourseView({ courseId, tab = "overview" }: { courseId?: string; 
               <>
                 <MasteryBar cards={cards} />
                 <div className="row">
-                  {cards.some((c) => isDue(c, today())) && <a className="btn btn-primary" href={`#/practice/${course.id}`}>Practice due cards</a>}
-                  {cards.some(isStruggling) && <a className="btn" href={`#/practice/${course.id}/hard`}>Practice hard ones ({cards.filter(isStruggling).length})</a>}
-                  <a className="btn" href={`#/practice/${course.id}/extra`}>Practice all cards</a>
+                  {cards.some((c) => isDue(c, today())) && <a className="btn btn-primary" href={`#/practice/${course.id}`}>Practise due cards</a>}
+                  {cards.some(isStruggling) && <a className="btn" href={`#/practice/${course.id}/hard`}>Practise hard ones ({cards.filter(isStruggling).length})</a>}
+                  <a className="btn" href={`#/practice/${course.id}/extra`}>Practise all cards</a>
                 </div>
                 {cardTopics(cards).length > 0 && (
                   <div className="card-filter" aria-label="Practise a topic">

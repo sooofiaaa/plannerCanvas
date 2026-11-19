@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byDateTime, notOver, sessionsOnDay, upcomingTasks } from "./dates";
+import { byDateTime, dueParts, joinDue, notOver, sessionsOnDay, startTime, upcomingTasks } from "./dates";
 
 describe("class order", () => {
   it("sorts by day, then start time, with undated classes last", () => {
@@ -37,5 +37,23 @@ describe("what's next", () => {
       { id: "done", done: true, due: "2026-11-14" },
     ];
     expect(upcomingTasks(tasks, now).map((t) => t.id)).toEqual(["soon", "tonight"]);
+  });
+});
+
+describe("deadline times", () => {
+  it("splits a deadline for the date and time inputs, and joins it back", () => {
+    expect(dueParts(undefined)).toEqual({ date: "", time: "" });
+    expect(dueParts("2026-11-20")).toEqual({ date: "2026-11-20", time: "" });
+    const due = joinDue("2026-11-20", "17:30")!;
+    expect(due).not.toBe("2026-11-20");
+    expect(dueParts(due)).toEqual({ date: "2026-11-20", time: "17:30" });
+    expect(joinDue("2026-11-20", "")).toBe("2026-11-20");
+    expect(joinDue("", "17:30")).toBeUndefined();
+  });
+
+  it("reads when a class starts", () => {
+    expect(startTime("10.15-12")).toBe("10:15");
+    expect(startTime("8:00–10:00")).toBe("08:00");
+    expect(startTime(undefined)).toBe("");
   });
 });

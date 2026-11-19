@@ -211,7 +211,7 @@ export function Dashboard() {
           <Win title="Flashcards" icon="cards" color="lilac" collapseId="cards">
             <div className="row between">
               <span>{dueCards === 0 ? "No cards to review today. Nice work!" : <><strong>{dueCards} card{dueCards === 1 ? "" : "s"}</strong> ready to review.</>}</span>
-              {dueCards > 0 && <a className="btn btn-primary" href="#/practice/all">Practice</a>}
+              {dueCards > 0 && <a className="btn btn-primary" href="#/practice/all">Practise</a>}
             </div>
           </Win>
           <Win title="Announcements" icon="mail" color="peach" collapseId="news">

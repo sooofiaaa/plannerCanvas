@@ -95,6 +95,7 @@ const NO_TOPIC = "\u0000none";
  * scope is the course id, or "all" on the Flashcards page, and is used for "Practise these".
  */
 export function CardList({ cards, showCourse, scope }: { cards: Card[]; showCourse?: boolean; scope: string }) {
+  const setToast = useStore((s) => s.setToast);
   const ws = useStore((s) => s.ws);
   const update = useStore((s) => s.update);
   const [hardOnly, setHardOnly] = useState(false);
@@ -178,7 +179,11 @@ export function CardList({ cards, showCourse, scope }: { cards: Card[]; showCour
               <GradeChip card={c} />
               <span className="chip">{isDue(c, today()) ? "Due now" : `Due ${fmtDay(c.due)}`}</span>
             </div>
-            <button className="mini" aria-label={`Delete card ${c.front}`} onClick={() => update((d) => { d.cards = d.cards.filter((x) => x.id !== c.id); })}>×</button>
+            <button className="mini" aria-label={`Delete card ${c.front}`} onClick={() => {
+              const at = ws.cards.findIndex((x) => x.id === c.id);
+              update((d) => { d.cards = d.cards.filter((x) => x.id !== c.id); });
+              setToast("Deleted the card.", () => update((d) => { d.cards.splice(Math.min(at, d.cards.length), 0, c); }));
+            }}>×</button>
           </li>
         ))}
       </ul>
@@ -200,8 +205,8 @@ export function CardsView() {
             <span className="row">
               {ws.courses.length > 0 && <Btn icon="upload" onClick={() => setFromFile(true)}>Make cards from a file</Btn>}
               {totalDue > 0
-                ? <a className="btn btn-primary" href="#/practice/all">Practice all</a>
-                : ws.cards.length > 0 && <a className="btn" href="#/practice/all/extra">Practice anyway</a>}
+                ? <a className="btn btn-primary" href="#/practice/all">Practise all</a>
+                : ws.cards.length > 0 && <a className="btn" href="#/practice/all/extra">Practise anyway</a>}
             </span>
           </div>
           {ws.courses.map((course) => {
@@ -217,9 +222,9 @@ export function CardsView() {
                 </div>
                 <div className="deck-done">
                   {cards.length === 0 && <span className="small muted">No cards yet</span>}
-                  {due > 0 && <a className="btn" href={`#/practice/${course.id}`}>Practice</a>}
+                  {due > 0 && <a className="btn" href={`#/practice/${course.id}`}>Practise</a>}
                   {hard > 0 && <a className="btn" href={`#/practice/${course.id}/hard`}>Hard ones ({hard})</a>}
-                  {cards.length > 0 && due === 0 && <a className="btn" href={`#/practice/${course.id}/extra`}>Practice anyway</a>}
+                  {cards.length > 0 && due === 0 && <a className="btn" href={`#/practice/${course.id}/extra`}>Practise anyway</a>}
                 </div>
               </div>
             );
@@ -277,12 +282,15 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
   const [flipped, setFlipped] = useState(false);
   const [tally, setTally] = useState<Record<Grade, number>>({ again: 0, hard: 0, good: 0, easy: 0 });
   const [trouble, setTrouble] = useState<string[]>([]);
+  /** How things stood before each grade this round, so a wrong grade can be taken back. */
+  const [history, setHistory] = useState<{ card: Card; queue: string[]; finished: number; tally: Record<Grade, number>; trouble: string[] }[]>([]);
 
   const card = cards.find((c) => c.id === queue[0]);
   const course = courses.find((c) => c.id === card?.courseId);
 
   const grade = useCallback((g: Grade) => {
     if (!card) return;
+    setHistory((h) => [...h, { card, queue, finished, tally, trouble }]);
     update((d) => {
       const i = d.cards.findIndex((c) => c.id === card.id);
       if (i >= 0) d.cards[i] = recordGrade(extra ? d.cards[i] : schedule(d.cards[i], g, day), g, day);
@@ -292,7 +300,22 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
     setFlipped(false);
     setQueue((q) => (g === "again" ? [...q.slice(1), q[0]] : q.slice(1)));
     if (g !== "again") setFinished((n) => n + 1);
-  }, [card, update, day, extra]);
+  }, [card, update, day, extra, queue, finished, tally, trouble]);
+
+  const undo = useCallback(() => {
+    const last = history.at(-1);
+    if (!last) return;
+    update((d) => {
+      const i = d.cards.findIndex((c) => c.id === last.card.id);
+      if (i >= 0) d.cards[i] = last.card;
+    });
+    setQueue(last.queue);
+    setFinished(last.finished);
+    setTally(last.tally);
+    setTrouble(last.trouble);
+    setHistory((h) => h.slice(0, -1));
+    setFlipped(true);
+  }, [history, update]);
 
   /** Starts a fresh round. Rounds after the first never reschedule, since the cards were just reviewed. */
   function startRound(ids: string[]) {
@@ -303,6 +326,7 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
     setFlipped(false);
     setTally({ again: 0, hard: 0, good: 0, easy: 0 });
     setTrouble([]);
+    setHistory([]);
   }
 
   useEffect(() => {
@@ -310,10 +334,15 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
       if (e.target instanceof HTMLElement && /BUTTON|A/.test(e.target.tagName) && e.key === " ") return;
       if (e.key === " " && !flipped) { e.preventDefault(); setFlipped(true); }
       else if (flipped && ["1", "2", "3", "4"].includes(e.key)) grade(GRADES[Number(e.key) - 1].grade);
+      else if (e.key === "u" || ((e.metaKey || e.ctrlKey) && e.key === "z")) { e.preventDefault(); undo(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [flipped, grade]);
+  }, [flipped, grade, undo]);
+
+  const undoButton = history.length > 0 && (
+    <button type="button" className="linkish small" onClick={undo} title="Or press U">Undo last grade</button>
+  );
 
   if (!card) {
     const troubleCards = trouble.map((id) => cards.find((c) => c.id === id)).filter((c): c is Card => !!c);
@@ -341,9 +370,10 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
           )}
           <div className="row" style={{ justifyContent: "center" }}>
             <a className="btn" href="#/cards">Back to decks</a>
-            {troubleCards.length > 0 && <Btn variant="primary" onClick={() => startRound(troubleCards.map((c) => c.id))}>Practice these {troubleCards.length} again</Btn>}
+            {undoButton && <Btn onClick={undo}>Undo last grade</Btn>}
+            {troubleCards.length > 0 && <Btn variant="primary" onClick={() => startRound(troubleCards.map((c) => c.id))}>Practise these {troubleCards.length} again</Btn>}
             {total > 0 && mode !== "due" && <Btn variant={troubleCards.length ? undefined : "primary"} onClick={() => startRound(pickQueue())}>Go again</Btn>}
-            {total === 0 && mode !== "extra" && inScope.length > 0 && <a className="btn btn-primary" href={`#/practice/${scope}/extra`}>Practice anyway</a>}
+            {total === 0 && mode !== "extra" && inScope.length > 0 && <a className="btn btn-primary" href={`#/practice/${scope}/extra`}>Practise anyway</a>}
           </div>
         </div>
       </Win>
@@ -354,7 +384,7 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
     <Win title={mode === "hard" ? "Hard cards" : mode === "topic" ? `Topic: ${topic}` : extra ? "Extra practice" : "Practice"} icon="cards" color={course?.color} onClose={() => { location.hash = "/cards"; }}>
       <Meter value={finished} max={total} label="Cards finished" />
       <div className="row between small muted" style={{ marginTop: 4 }}>
-        <span>{finished} of {total} done{extra ? " · your review schedule won't change" : ""}</span>
+        <span className="row" style={{ gap: 8 }}>{finished} of {total} done{extra ? " · your review schedule won't change" : ""}{undoButton}</span>
         <span>{course?.name}</span>
       </div>
       <div className="flip-stage" data-color={course?.color}>
@@ -375,7 +405,7 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
           ))}
         </div>
       ) : (
-        <p className="small muted" style={{ textAlign: "center", marginTop: 14 }}>Press space or click the card to flip it. Then use keys 1 to 4 to grade.</p>
+        <p className="small muted" style={{ textAlign: "center", marginTop: 14 }}>Press space or click the card to flip it. Then use keys 1 to 4 to grade, and U to undo.</p>
       )}
     </Win>
   );

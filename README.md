@@ -25,7 +25,7 @@ It's built for students at KTH, but works with any school that uses Canvas. Burr
 - **Canvas files:** browse a course's files, wherever the teacher keeps them (Files, Modules, Pages or the course overview), and make flashcards from lecture slides without downloading them yourself.
 - **TimeEdit sync:** lectures, exercises, labs and exams, with times and rooms, matched to courses by course code.
 - **Syllabus reading:** upload a syllabus or kurs-PM (PDF, DOCX, TXT or MD), give a link to it, or paste its text. Burrow fills in the schedule, deadlines, readings and grading.
-- **Calendar and tasks:** a month view, plus a task list grouped into Overdue, Today, Tomorrow, Next 7 days and Later.
+- **Calendar and tasks:** a month view, plus a task list grouped into Overdue, Today, Tomorrow, Next 7 days and Later. Tasks you added, or that came from a syllabus, can be edited with ✎ and given a time. Ticking a task done or deleting a task or card shows a toast with *Undo*. Canvas assignments are edited in Canvas, since each sync updates them.
 - **Notes:** a rich-text editor with math (LaTeX). Turn selected text into a flashcard.
 - **Flashcards:** spaced repetition, extra practice before an exam, a "hard ones" round, and cards drafted by Claude from your slides.
 - **Exam room:** practise old exams with a timer, mark each question right, partly or wrong, and see which topics you lose points on.
@@ -82,9 +82,9 @@ To keep the cost down, Burrow sends only the text of a PDF when the slides are m
 
 **Results and feedback:** each Canvas sync fetches your scores, grades and teacher comments once they're published. They appear on the course's Grading tab under *Your results*, and as a green chip in the task list. After a sync, Burrow tells you how many new results arrived.
 
-**Practising:** *Practice* reviews the cards that are due and schedules each one's next review. *Practice anyway* and *Hard ones* let you study ahead without changing that schedule. Flip a card with the space bar and grade it with keys 1 to 4. In *All cards*, the course buttons choose which courses' cards are listed, and you can search, sort (due soonest, newest or hardest first) and filter by topic.
+**Practising:** *Practise* reviews the cards that are due and schedules each one's next review. *Practise anyway* and *Hard ones* let you study ahead without changing that schedule. Flip a card with the space bar and grade it with keys 1 to 4; U (or *Undo last grade*) takes back a grade you gave by mistake. In *All cards*, the course buttons choose which courses' cards are listed, and you can search, sort (due soonest, newest or hardest first) and filter by topic.
 
-**Topics:** every card can have a topic, like *Eigenvalues*; click a card's topic to change it. A course's Flashcards tab lists its topics under *Practise a topic*, and a topic practice round leaves your review schedule alone, like *Practice anyway*. Topics are shared with the exam room: in *Where you lose points*, each topic has *Practise N cards* when the course has cards on it, or *Make cards*, which opens *Make cards from a file* focused on that topic.
+**Topics:** every card can have a topic, like *Eigenvalues*; click a card's topic to change it. A course's Flashcards tab lists its topics under *Practise a topic*, and a topic practice round leaves your review schedule alone, like *Practise anyway*. Topics are shared with the exam room: in *Where you lose points*, each topic has *Practise N cards* when the course has cards on it, or *Make cards*, which opens *Make cards from a file* focused on that topic.
 
 **Math:** write `$$x^2$$` for a formula inside a sentence and `$$$\int_0^1 x\,dx$$$` for a formula on its own line, in flashcards and notes alike.
 
