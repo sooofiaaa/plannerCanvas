@@ -13,7 +13,7 @@ import { Btn, CourseSelect, CourseTag, Empty, Field, Meter, Win } from "../ui/ki
 import { CardField, TopicInput } from "./CardField";
 import { CardsFromFile } from "./CardsFromFile";
 
-const MASTERY_LABEL: Record<Mastery, string> = { easy: "Easy", good: "Good", hard: "Hard", again: "Again", new: "Not practised" };
+const MASTERY_LABEL: Record<Mastery, string> = { easy: "Easy", good: "Okay", hard: "Hard", again: "Again", new: "Not practised" };
 
 /** How you rated each card the last time you practised it. */
 export function MasteryBar({ cards }: { cards: Card[] }) {
@@ -240,7 +240,7 @@ export function CardsView() {
 
 const GRADES: { grade: Grade; label: string; primary?: boolean }[] = [
   { grade: "again", label: "Again" }, { grade: "hard", label: "Hard" },
-  { grade: "good", label: "Good", primary: true }, { grade: "easy", label: "Easy" },
+  { grade: "good", label: "Okay", primary: true }, { grade: "easy", label: "Easy" },
 ];
 
 /** Extra practice shuffles, so a repeat run isn't the same order. */

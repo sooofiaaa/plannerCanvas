@@ -42,11 +42,17 @@ describe("schedule", () => {
     const next = schedule(card({ reps: 4, intervalDays: 30 }), "again", "2026-11-09");
     expect(next).toMatchObject({ due: "2026-11-09", reps: 0, lapses: 1, intervalDays: 0 });
   });
-  it("grows intervals with each good review", () => {
+  it("grows intervals only with Easy", () => {
     let c = card();
     const seen: number[] = [];
-    for (let day = "2026-11-09", i = 0; i < 4; i++) { c = schedule(c, "good", day); seen.push(c.intervalDays); day = c.due; }
-    expect(seen).toEqual([1, 6, 15, 38]);
+    for (let day = "2026-11-09", i = 0; i < 4; i++) { c = schedule(c, "easy", day); seen.push(c.intervalDays); day = c.due; }
+    expect(seen).toEqual([3, 8, 24, 74]);
+  });
+  it("keeps cards close with Hard (1 day) and Okay (2 days), however far out they were", () => {
+    const far = card({ reps: 3, intervalDays: 40 });
+    expect(schedule(far, "hard", "2026-11-09")).toMatchObject({ intervalDays: 1, due: "2026-11-10", reps: 3, ease: 2.35 });
+    expect(schedule(far, "good", "2026-11-09")).toMatchObject({ intervalDays: 2, due: "2026-11-11", reps: 3, ease: 2.5 });
+    expect(schedule(card(), "good", "2026-11-09").intervalDays).toBe(2);
   });
   it("never drops ease below the floor", () => {
     expect(schedule(card({ ease: 1.3 }), "again", "2026-11-09").ease).toBe(1.3);

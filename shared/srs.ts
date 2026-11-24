@@ -16,7 +16,14 @@ export function localDay(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Simplified SM-2. "Again" brings the card back the same day. */
+/**
+ * Short steps while a card is being learned, and growing gaps once it's easy:
+ * Again brings it back today, Hard tomorrow, Okay ("good") in 2 days, and only Easy pushes it further out,
+ * 3 days, then 8, then by the card's ease each time. A card you find harder loses ease, so its gaps grow more slowly.
+ */
+export const HARD_DAYS = 1;
+export const OKAY_DAYS = 2;
+
 export function schedule(card: Card, grade: Grade, today: string): Card {
   if (grade === "again") {
     return {
@@ -28,15 +35,15 @@ export function schedule(card: Card, grade: Grade, today: string): Card {
       due: today,
     };
   }
-  const easeDelta = grade === "hard" ? -0.15 : grade === "easy" ? 0.15 : 0;
-  const ease = Math.max(MIN_EASE, card.ease + easeDelta);
-  let intervalDays: number;
-  if (card.reps === 0) intervalDays = grade === "easy" ? 3 : 1;
-  else if (card.reps === 1) intervalDays = grade === "hard" ? 3 : grade === "easy" ? 8 : 6;
-  else {
-    const factor = grade === "hard" ? 1.2 : grade === "easy" ? ease * 1.3 : ease;
-    intervalDays = Math.max(card.intervalDays + 1, Math.round(card.intervalDays * factor));
+  if (grade === "hard" || grade === "good") {
+    const intervalDays = grade === "hard" ? HARD_DAYS : OKAY_DAYS;
+    const ease = grade === "hard" ? Math.max(MIN_EASE, card.ease - 0.15) : card.ease;
+    return { ...card, ease, intervalDays, due: addDays(today, intervalDays) };
   }
+  const ease = card.ease + 0.15;
+  const intervalDays = card.reps === 0 ? 3
+    : card.reps === 1 ? 8
+    : Math.max(card.intervalDays + 1, Math.round(card.intervalDays * ease));
   return { ...card, reps: card.reps + 1, ease, intervalDays, due: addDays(today, intervalDays) };
 }
 
