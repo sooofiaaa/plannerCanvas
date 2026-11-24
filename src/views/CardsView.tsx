@@ -238,9 +238,10 @@ export function CardsView() {
   );
 }
 
-const GRADES: { grade: Grade; label: string; primary?: boolean }[] = [
+/** Each button has its grade's colour, the same as in the card list and the round summary. */
+const GRADES: { grade: Grade; label: string }[] = [
   { grade: "again", label: "Again" }, { grade: "hard", label: "Hard" },
-  { grade: "good", label: "Okay", primary: true }, { grade: "easy", label: "Easy" },
+  { grade: "good", label: "Okay" }, { grade: "easy", label: "Easy" },
 ];
 
 /** Extra practice shuffles, so a repeat run isn't the same order. */
@@ -399,7 +400,7 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
       {flipped ? (
         <div className="grades">
           {GRADES.map((g) => (
-            <Btn key={g.grade} variant={g.primary ? "primary" : undefined} onClick={() => grade(g.grade)}>
+            <Btn key={g.grade} className={`m-${g.grade}`} onClick={() => grade(g.grade)}>
               {g.label}<small>{extra ? (g.grade === "again" ? "repeat it" : "next card") : intervalLabel(card, g.grade, day)}</small>
             </Btn>
           ))}

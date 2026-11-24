@@ -471,6 +471,7 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
 .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(560px, 100%); margin: 14px auto 0; }
 .grades .btn { flex-direction: column; gap: 0; padding: 6px 2px; }
 .grades small { font: 500 12.5px/1.2 var(--round); color: var(--ink-soft); }
+.grades .btn:hover { filter: brightness(1.06); }
 .card-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px dashed var(--shade); font-size: 14px; }
 
 /* Syllabus import */
