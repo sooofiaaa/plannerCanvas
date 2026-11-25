@@ -283,6 +283,11 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
   const [flipped, setFlipped] = useState(false);
   const [tally, setTally] = useState<Record<Grade, number>>({ again: 0, hard: 0, good: 0, easy: 0 });
   const [trouble, setTrouble] = useState<string[]>([]);
+  /**
+   * What you jotted down for each card, like your guess before flipping it. Only for you: it's never graded,
+   * and it's kept only while this practice page is open, so a card that comes back still has it.
+   */
+  const [scratch, setScratch] = useState<Record<string, string>>({});
   /** How things stood before each grade this round, so a wrong grade can be taken back. */
   const [history, setHistory] = useState<{ card: Card; queue: string[]; finished: number; tally: Record<Grade, number>; trouble: string[] }[]>([]);
 
@@ -332,6 +337,11 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Typing in your notes, or in the formula window, isn't a shortcut. Ctrl or Cmd + Enter flips the card from there.
+      if (e.target instanceof HTMLElement && (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.closest("dialog"))) {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.target.closest("dialog")) { e.preventDefault(); setFlipped((f) => !f); }
+        return;
+      }
       if (e.target instanceof HTMLElement && /BUTTON|A/.test(e.target.tagName) && e.key === " ") return;
       if (e.key === " " && !flipped) { e.preventDefault(); setFlipped(true); }
       else if (flipped && ["1", "2", "3", "4"].includes(e.key)) grade(GRADES[Number(e.key) - 1].grade);
@@ -397,6 +407,12 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
           </button>
         </div>
       </div>
+      <div className="scratch">
+        <CardField
+          key={card.id} label={flipped ? "Your notes: compare them with the answer" : "Your notes (only for you, never graded)"} rows={3}
+          value={scratch[card.id] ?? ""} onChange={(v) => setScratch((s) => ({ ...s, [card.id]: v }))}
+        />
+      </div>
       {flipped ? (
         <div className="grades">
           {GRADES.map((g) => (
@@ -406,7 +422,7 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
           ))}
         </div>
       ) : (
-        <p className="small muted" style={{ textAlign: "center", marginTop: 14 }}>Press space or click the card to flip it. Then use keys 1 to 4 to grade, and U to undo.</p>
+        <p className="small muted" style={{ textAlign: "center", marginTop: 14 }}>Write your guess in the notes if you like. Press space or click the card to flip it (Ctrl or Cmd + Enter while writing). Then use keys 1 to 4 to grade, and U to undo.</p>
       )}
     </Win>
   );

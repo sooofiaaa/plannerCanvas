@@ -468,6 +468,8 @@ table.plain td { padding: 6px 8px; border-bottom: 1px dashed var(--shade); verti
 }
 .flash.back { background-color: var(--c-soft); }
 .flash-side { position: absolute; top: 12px; left: 16px; font: 500 15px/1 var(--pixel); color: var(--ink-soft); }
+.scratch { width: min(560px, 100%); margin: 12px auto 0; }
+.scratch textarea { resize: vertical; }
 .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(560px, 100%); margin: 14px auto 0; }
 .grades .btn { flex-direction: column; gap: 0; padding: 6px 2px; }
 .grades small { font: 500 12.5px/1.2 var(--round); color: var(--ink-soft); }
