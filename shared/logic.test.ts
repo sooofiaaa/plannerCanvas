@@ -3,7 +3,7 @@ import { applySyllabus, mergeCanvas, normalize, removeCourses, restoreCourse } f
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { hasMath, splitMath } from "./mathText";
 import { fromWire, SyllabusWireSchema } from "./syllabus";
-import { addDays, isStruggling, masteryCounts, dueQueue, masteryOf, neverPractised, recordGrade, schedule } from "./srs";
+import { addDays, dueCounts, isStruggling, masteryCounts, dueQueue, masteryOf, neverPractised, recordGrade, schedule } from "./srs";
 import type { ParsedSyllabus } from "./syllabus";
 import type { Card, CanvasSyncPayload, Workspace } from "./types";
 import { emptyWorkspace } from "./types";
@@ -68,6 +68,13 @@ describe("schedule", () => {
     const ids = (cs: Card[]) => cs.map((c) => c.id);
     expect(ids(dueQueue([recent, new1, overdue, new2, new3, notDue], today, 2))).toEqual(["r2", "r1", "n1", "n2"]);
     expect(ids(dueQueue([new1, new2], today, 0))).toEqual([]);
+  });
+  it("counts due cards the way practice takes them on", () => {
+    const today = "2026-11-09";
+    const review = card({ id: "r", due: "2026-11-01", lastGrade: "hard", lastPracticed: "2026-10-31" });
+    const fresh = ["a", "b", "c"].map((id) => card({ id, due: today }));
+    expect(dueCounts([review, ...fresh], today, 2)).toEqual({ session: 3, waiting: 1 });
+    expect(dueCounts([review, card({ id: "later", due: "2026-12-01" })], today, 2)).toEqual({ session: 1, waiting: 0 });
   });
   it("counts any trace of a review as practised", () => {
     expect(neverPractised(card())).toBe(true);

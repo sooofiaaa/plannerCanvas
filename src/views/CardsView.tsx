@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  dueQueue, intervalLabel, isDue, isStruggling, MASTERY_ORDER, masteryCounts, masteryOf, neverPractised, NEW_PER_SESSION, recordGrade, schedule,
+  dueCounts, dueQueue, intervalLabel, isDue, isStruggling, MASTERY_ORDER, masteryCounts, masteryOf, neverPractised, NEW_PER_SESSION, recordGrade, schedule,
   type Grade, type Mastery,
 } from "../../shared/srs";
 import { cardTopics, sameTopic } from "../../shared/exams";
@@ -194,14 +194,15 @@ export function CardList({ cards, showCourse, scope }: { cards: Card[]; showCour
 export function CardsView() {
   const ws = useStore((s) => s.ws);
   const now = today();
-  const totalDue = ws.cards.filter((c) => isDue(c, now)).length;
+  // Practise all takes on at most NEW_PER_SESSION new cards in total, so this isn't the sum of the decks' counts.
+  const { session: totalDue, waiting: totalWaiting } = dueCounts(ws.cards, now);
   const [fromFile, setFromFile] = useState(false);
   return (
     <>
       <Win title="Flashcard decks" icon="cards" color="lilac">
         <div className="stack">
           <div className="row between">
-            <span>{totalDue === 0 ? "Nothing to review today." : <><strong>{totalDue} card{totalDue === 1 ? "" : "s"}</strong> ready across your courses.</>}</span>
+            <span>{totalDue === 0 ? "Nothing to review today." : <><strong>{totalDue} card{totalDue === 1 ? "" : "s"}</strong> ready across your courses{totalWaiting > 0 && `, and ${totalWaiting} more new waiting`}.</>}</span>
             <span className="row">
               {ws.courses.length > 0 && <Btn icon="upload" onClick={() => setFromFile(true)}>Make cards from a file</Btn>}
               {totalDue > 0
@@ -211,13 +212,13 @@ export function CardsView() {
           </div>
           {ws.courses.map((course) => {
             const cards = ws.cards.filter((c) => c.courseId === course.id);
-            const due = cards.filter((c) => isDue(c, now)).length;
+            const { session: due, waiting } = dueCounts(cards, now);
             const hard = cards.filter(isStruggling).length;
             return (
               <div className="deck" data-color={course.color} key={course.id}>
                 <Critter kind={course.critter} size={36} />
                 <div className="stack" style={{ gap: 4 }}>
-                  <div><strong>{course.name}</strong><div className="small muted">{cards.length} card{cards.length === 1 ? "" : "s"}, {due} due</div></div>
+                  <div><strong>{course.name}</strong><div className="small muted">{cards.length} card{cards.length === 1 ? "" : "s"}, {due} due{waiting > 0 && ` (${waiting} more new waiting)`}</div></div>
                   <MasteryBar cards={cards} />
                 </div>
                 <div className="deck-done">

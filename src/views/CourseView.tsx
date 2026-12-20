@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isDue, isStruggling } from "../../shared/srs";
+import { dueCounts, isDue, isStruggling } from "../../shared/srs";
 import type { Course, Lecture, Task, Workspace } from "../../shared/types";
 import { byDateTime, dayOf, fmtDay, fmtDue, notOver, relDue, today, upcomingTasks } from "../lib/dates";
 import { createNote, go, removeFromDesk, useStore } from "../store";
@@ -53,7 +53,7 @@ function Overview({ course, ws }: { course: Course; ws: Workspace }) {
   const nextSession = ws.lectures.filter((l) => l.courseId === course.id && notOver(l)).sort(byDateTime)[0];
   const exam = [...tasks.filter((t) => t.kind === "exam" && t.due && !t.done).map((t) => dayOf(t.due!)),
     ...ws.lectures.filter((l) => l.courseId === course.id && l.kind === "exam" && l.date && l.date >= now).map((l) => l.date!)].sort()[0];
-  const dueCards = ws.cards.filter((c) => c.courseId === course.id && isDue(c, now)).length;
+  const { session: dueCards, waiting: newWaiting } = dueCounts(ws.cards.filter((c) => c.courseId === course.id), now);
   const readDone = course.readings.filter((r) => r.done).length;
   return (
     <div className="stack">
@@ -62,7 +62,7 @@ function Overview({ course, ws }: { course: Course; ws: Workspace }) {
         <div className="tile"><h3>Next deadline</h3><div className="big">{nextTask ? nextTask.title : "Nothing due"}</div>{nextTask && <div className="small">{relDue(nextTask.due!)}</div>}</div>
         <div className="tile"><h3>Next class</h3><div className="big">{nextSession ? nextSession.title : "Not scheduled"}</div>{nextSession && <div className="small">{fmtDay(nextSession.date!)}{nextSession.time ? `, ${nextSession.time}` : ""}{nextSession.location ? ` in ${nextSession.location}` : ""}</div>}</div>
         <div className="tile"><h3>Exam</h3><div className="big">{exam ? fmtDay(exam) : "No date yet"}</div>{exam && <div className="small">{relDue(exam)}</div>}<a className="small" href={`#/exams/for/${course.id}`}>Practise old exams</a></div>
-        <div className="tile"><h3>Progress</h3><div className="big">{tasks.filter((t) => t.done).length} / {tasks.length} tasks</div><Meter value={tasks.filter((t) => t.done).length} max={tasks.length} label="Tasks done" /><div className="small">{readDone} / {course.readings.length} readings, {dueCards} card{dueCards === 1 ? "" : "s"} due</div></div>
+        <div className="tile"><h3>Progress</h3><div className="big">{tasks.filter((t) => t.done).length} / {tasks.length} tasks</div><Meter value={tasks.filter((t) => t.done).length} max={tasks.length} label="Tasks done" /><div className="small">{readDone} / {course.readings.length} readings, {dueCards} card{dueCards === 1 ? "" : "s"} due{newWaiting > 0 && ` (${newWaiting} more new waiting)`}</div></div>
       </div>
       <div className="tiles">
         <div className="tile" style={{ backgroundColor: "#fff" }}>

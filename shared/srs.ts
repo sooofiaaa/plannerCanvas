@@ -100,6 +100,15 @@ export function dueQueue(cards: Card[], today: string, newLimit = NEW_PER_SESSIO
   return [...reviews, ...due.filter(neverPractised).slice(0, newLimit)];
 }
 
+/**
+ * What due practice would take on now (`session`, the length of dueQueue), and how many due new cards
+ * are left over for later (`waiting`), so the counts on screen match what Practise does.
+ */
+export function dueCounts(cards: Card[], today: string, newLimit = NEW_PER_SESSION): { session: number; waiting: number } {
+  const session = dueQueue(cards, today, newLimit).length;
+  return { session, waiting: cards.filter((c) => isDue(c, today)).length - session };
+}
+
 export function intervalLabel(card: Card, grade: Grade, today: string): string {
   const days = schedule(card, grade, today).intervalDays;
   if (days === 0) return "today";

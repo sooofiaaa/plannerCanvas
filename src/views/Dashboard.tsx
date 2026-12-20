@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { isDue } from "../../shared/srs";
+import { dueCounts } from "../../shared/srs";
 import type { Announcement, CritterKey, ColorKey, Workspace } from "../../shared/types";
 import { addDays, bucketOf, byDateTime, notOver, upcomingTasks, BUCKETS, daysUntil, dayNumber, dayOf, fmtDue, mondayOf, relDue, sessionsOnDay, today, weekdayShort, type Bucket } from "../lib/dates";
 import { addCourse, go, useStore } from "../store";
@@ -84,7 +84,7 @@ function CourseCard({ courseId, ws }: { courseId: string; ws: Workspace }) {
   const next = upcomingTasks(tasks)[0];
   const now = today();
   const session = ws.lectures.filter((l) => l.courseId === courseId && notOver(l)).sort(byDateTime)[0];
-  const due = ws.cards.filter((c) => c.courseId === courseId && isDue(c, now)).length;
+  const due = dueCounts(ws.cards.filter((c) => c.courseId === courseId), now).session;
   const unread = ws.announcements.filter((a) => a.courseId === courseId && !a.read).length;
   return (
     <a className="course-card" data-color={course.color} href={`#/courses/${course.id}`}>
@@ -170,7 +170,7 @@ export function Dashboard() {
   const [dialog, setDialog] = useState<"course" | "syllabus" | null>(null);
   const g = greeting(ws);
   const now = today();
-  const dueCards = ws.cards.filter((c) => isDue(c, now)).length;
+  const { session: dueCards, waiting: newWaiting } = dueCounts(ws.cards, now);
   const news = [...ws.announcements].sort((a, b) => b.postedAt.localeCompare(a.postedAt)).slice(0, 5);
 
   return (
@@ -210,7 +210,7 @@ export function Dashboard() {
           </Win>
           <Win title="Flashcards" icon="cards" color="lilac" collapseId="cards">
             <div className="row between">
-              <span>{dueCards === 0 ? "No cards to review today. Nice work!" : <><strong>{dueCards} card{dueCards === 1 ? "" : "s"}</strong> ready to review.</>}</span>
+              <span>{dueCards === 0 ? "No cards to review today. Nice work!" : <><strong>{dueCards} card{dueCards === 1 ? "" : "s"}</strong> ready to review{newWaiting > 0 && `, and ${newWaiting} more new waiting`}.</>}</span>
               {dueCards > 0 && <a className="btn btn-primary" href="#/practice/all">Practise</a>}
             </div>
           </Win>
