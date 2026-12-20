@@ -53,10 +53,25 @@ export function recordGrade(card: Card, grade: Grade, today: string): Card {
   return { ...card, lastGrade: grade, lastPracticed: today, gradeCounts: { ...counts, [grade]: (counts[grade] ?? 0) + 1 } };
 }
 
+/**
+ * True for a card you've never rated, in any kind of practice. Any trace of a review counts, including the
+ * schedule fields, because cards graded before lastGrade and lastPracticed existed only have those.
+ */
+export function neverPractised(card: Card): boolean {
+  return !card.lastGrade && !card.lastPracticed
+    && !Object.values(card.gradeCounts ?? {}).some((n) => n > 0)
+    && card.reps === 0 && card.lapses === 0 && card.intervalDays === 0;
+}
+
 export type Mastery = Grade | "new";
 export const MASTERY_ORDER: Mastery[] = ["easy", "good", "hard", "again", "new"];
 
-export const masteryOf = (card: Card): Mastery => card.lastGrade ?? "new";
+/**
+ * "new" means never practised (see neverPractised). A card practised before grades were recorded has no
+ * lastGrade, so it counts as Okay: it was reviewed, and nothing says it was hard or easy.
+ */
+export const masteryOf = (card: Card): Mastery =>
+  card.lastGrade ?? (neverPractised(card) ? "new" : "good");
 
 /** Cards you last rated Again or Hard. */
 export const isStruggling = (card: Card) => card.lastGrade === "again" || card.lastGrade === "hard";
@@ -69,6 +84,12 @@ export function masteryCounts(cards: Card[]): Record<Mastery, number> {
 
 export function isDue(card: Card, today: string): boolean {
   return card.due <= today;
+}
+
+
+/** Puts never-practised cards first and otherwise keeps the order. */
+export function newFirst(cards: Card[]): Card[] {
+  return [...cards.filter(neverPractised), ...cards.filter((c) => !neverPractised(c))];
 }
 
 export function intervalLabel(card: Card, grade: Grade, today: string): string {

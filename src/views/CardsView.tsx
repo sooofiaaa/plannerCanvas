@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  intervalLabel, isDue, isStruggling, MASTERY_ORDER, masteryCounts, masteryOf, recordGrade, schedule,
+  intervalLabel, isDue, isStruggling, newFirst, MASTERY_ORDER, masteryCounts, masteryOf, recordGrade, schedule,
   type Grade, type Mastery,
 } from "../../shared/srs";
 import { cardTopics, sameTopic } from "../../shared/exams";
@@ -272,9 +272,10 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
   const [day] = useState(today);
   const inScope = cards.filter((c) => scope === "all" || c.courseId === scope);
   const pickQueue = () => (
-    mode === "due" ? inScope.filter((c) => isDue(c, day))
+    mode === "due" ? newFirst(inScope.filter((c) => isDue(c, day)))
       : shuffled(mode === "hard" ? inScope.filter(isStruggling) : mode === "topic" ? inScope.filter((c) => sameTopic(c.topic, topic)) : inScope)
   ).map((c) => c.id);
+  // Due practice starts with cards you've never practised, then the ones you have.
   // The queue is fixed when the session starts, so reviewing doesn't reshuffle it.
   const [queue, setQueue] = useState<string[]>(pickQueue);
   const [total, setTotal] = useState(queue.length);

@@ -3,7 +3,7 @@ import { applySyllabus, mergeCanvas, normalize, removeCourses, restoreCourse } f
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { hasMath, splitMath } from "./mathText";
 import { fromWire, SyllabusWireSchema } from "./syllabus";
-import { addDays, isStruggling, masteryCounts, recordGrade, schedule } from "./srs";
+import { addDays, isStruggling, masteryCounts, masteryOf, neverPractised, newFirst, recordGrade, schedule } from "./srs";
 import type { ParsedSyllabus } from "./syllabus";
 import type { Card, CanvasSyncPayload, Workspace } from "./types";
 import { emptyWorkspace } from "./types";
@@ -56,6 +56,28 @@ describe("schedule", () => {
   });
   it("never drops ease below the floor", () => {
     expect(schedule(card({ ease: 1.3 }), "again", "2026-11-09").ease).toBe(1.3);
+  });
+  it("puts never-practised cards before practised ones and keeps the order otherwise", () => {
+    const old1 = card({ id: "o1", lastGrade: "good", lastPracticed: "2026-11-07" });
+    const new1 = card({ id: "n1" });
+    const old2 = card({ id: "o2", reps: 2, intervalDays: 8 });
+    const new2 = card({ id: "n2" });
+    expect(newFirst([old1, new1, old2, new2]).map((c) => c.id)).toEqual(["n1", "n2", "o1", "o2"]);
+  });
+  it("counts any trace of a review as practised", () => {
+    expect(neverPractised(card())).toBe(true);
+    expect(neverPractised(card({ lapses: 1 }))).toBe(false);
+    expect(neverPractised(card({ lastPracticed: "2026-11-07" }))).toBe(false);
+    expect(neverPractised(card({ gradeCounts: { good: 1 } }))).toBe(false);
+    // Graded Okay or Hard before grades were recorded: reps and lapses stay 0, only the schedule moved.
+    expect(neverPractised(schedule(card(), "good", "2026-11-09"))).toBe(false);
+    expect(neverPractised(schedule(card(), "hard", "2026-11-09"))).toBe(false);
+  });
+  it("agrees with practice order on which cards are new", () => {
+    const legacy = schedule(card(), "good", "2026-11-09");
+    expect(masteryOf(legacy)).toBe("good");
+    expect(masteryOf(card({ reps: 1, intervalDays: 1 }))).toBe("good");
+    expect(masteryOf(card())).toBe("new");
   });
   it("handles month rollover", () => expect(addDays("2026-11-30", 1)).toBe("2026-12-01"));
   it("remembers grades without touching the schedule", () => {
