@@ -3,7 +3,7 @@ import { applySyllabus, mergeCanvas, normalize, removeCourses, restoreCourse } f
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { hasMath, splitMath } from "./mathText";
 import { fromWire, SyllabusWireSchema } from "./syllabus";
-import { addDays, isStruggling, masteryCounts, masteryOf, neverPractised, newFirst, recordGrade, schedule } from "./srs";
+import { addDays, isStruggling, masteryCounts, dueQueue, masteryOf, neverPractised, recordGrade, schedule } from "./srs";
 import type { ParsedSyllabus } from "./syllabus";
 import type { Card, CanvasSyncPayload, Workspace } from "./types";
 import { emptyWorkspace } from "./types";
@@ -57,12 +57,17 @@ describe("schedule", () => {
   it("never drops ease below the floor", () => {
     expect(schedule(card({ ease: 1.3 }), "again", "2026-11-09").ease).toBe(1.3);
   });
-  it("puts never-practised cards before practised ones and keeps the order otherwise", () => {
-    const old1 = card({ id: "o1", lastGrade: "good", lastPracticed: "2026-11-07" });
-    const new1 = card({ id: "n1" });
-    const old2 = card({ id: "o2", reps: 2, intervalDays: 8 });
-    const new2 = card({ id: "n2" });
-    expect(newFirst([old1, new1, old2, new2]).map((c) => c.id)).toEqual(["n1", "n2", "o1", "o2"]);
+  it("reviews the most overdue cards first, then a limited number of new ones", () => {
+    const today = "2026-11-09";
+    const recent = card({ id: "r1", due: "2026-11-08", lastGrade: "good", lastPracticed: "2026-11-06" });
+    const new1 = card({ id: "n1", due: today });
+    const overdue = card({ id: "r2", due: "2026-11-01", reps: 2, intervalDays: 8 });
+    const new2 = card({ id: "n2", due: today });
+    const new3 = card({ id: "n3", due: today });
+    const notDue = card({ id: "r3", due: "2026-11-20", lastGrade: "easy", lastPracticed: "2026-11-05" });
+    const ids = (cs: Card[]) => cs.map((c) => c.id);
+    expect(ids(dueQueue([recent, new1, overdue, new2, new3, notDue], today, 2))).toEqual(["r2", "r1", "n1", "n2"]);
+    expect(ids(dueQueue([new1, new2], today, 0))).toEqual([]);
   });
   it("counts any trace of a review as practised", () => {
     expect(neverPractised(card())).toBe(true);

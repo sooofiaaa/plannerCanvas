@@ -87,9 +87,17 @@ export function isDue(card: Card, today: string): boolean {
 }
 
 
-/** Puts never-practised cards first and otherwise keeps the order. */
-export function newFirst(cards: Card[]): Card[] {
-  return [...cards.filter(neverPractised), ...cards.filter((c) => !neverPractised(c))];
+/** How many never-practised cards one due practice session takes on, so a big new deck can't crowd out reviews. */
+export const NEW_PER_SESSION = 20;
+
+/**
+ * The queue for due practice: reviews of cards you've practised, most overdue first, then at most
+ * `newLimit` never-practised cards in their current order. New cards left over stay due for the next session.
+ */
+export function dueQueue(cards: Card[], today: string, newLimit = NEW_PER_SESSION): Card[] {
+  const due = cards.filter((c) => isDue(c, today));
+  const reviews = due.filter((c) => !neverPractised(c)).sort((a, b) => a.due.localeCompare(b.due));
+  return [...reviews, ...due.filter(neverPractised).slice(0, newLimit)];
 }
 
 export function intervalLabel(card: Card, grade: Grade, today: string): string {

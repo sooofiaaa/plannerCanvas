@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  intervalLabel, isDue, isStruggling, newFirst, MASTERY_ORDER, masteryCounts, masteryOf, recordGrade, schedule,
+  dueQueue, intervalLabel, isDue, isStruggling, MASTERY_ORDER, masteryCounts, masteryOf, neverPractised, NEW_PER_SESSION, recordGrade, schedule,
   type Grade, type Mastery,
 } from "../../shared/srs";
 import { cardTopics, sameTopic } from "../../shared/exams";
@@ -272,10 +272,10 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
   const [day] = useState(today);
   const inScope = cards.filter((c) => scope === "all" || c.courseId === scope);
   const pickQueue = () => (
-    mode === "due" ? newFirst(inScope.filter((c) => isDue(c, day)))
+    mode === "due" ? dueQueue(inScope, day)
       : shuffled(mode === "hard" ? inScope.filter(isStruggling) : mode === "topic" ? inScope.filter((c) => sameTopic(c.topic, topic)) : inScope)
   ).map((c) => c.id);
-  // Due practice starts with cards you've never practised, then the ones you have.
+  // Due practice reviews the most overdue cards first, then takes on a limited number of new ones.
   // The queue is fixed when the session starts, so reviewing doesn't reshuffle it.
   const [queue, setQueue] = useState<string[]>(pickQueue);
   const [total, setTotal] = useState(queue.length);
@@ -324,11 +324,14 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
     setFlipped(true);
   }, [history, update]);
 
-  /** Starts a fresh round. Rounds after the first never reschedule, since the cards were just reviewed. */
-  function startRound(ids: string[]) {
-    setQueue(shuffled(ids));
+  /**
+   * Starts a fresh round. Rounds after the first never reschedule, since the cards were just reviewed,
+   * except a round of new cards left over from due practice, which is scheduled and keeps their order.
+   */
+  function startRound(ids: string[], newCards = false) {
+    setQueue(newCards ? ids : shuffled(ids));
     setTotal(ids.length);
-    setExtra(true);
+    setExtra(!newCards);
     setFinished(0);
     setFlipped(false);
     setTally({ again: 0, hard: 0, good: 0, easy: 0 });
@@ -358,6 +361,7 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
 
   if (!card) {
     const troubleCards = trouble.map((id) => cards.find((c) => c.id === id)).filter((c): c is Card => !!c);
+    const moreNew = mode === "due" ? inScope.filter((c) => isDue(c, day) && neverPractised(c)).slice(0, NEW_PER_SESSION) : [];
     return (
       <Win title="Practice" icon="cards" color="lilac">
         <div className="boot" style={{ padding: 28 }}>
@@ -384,6 +388,7 @@ export function PracticeView({ scope, mode, topic }: { scope: string; mode: Prac
             <a className="btn" href="#/cards">Back to decks</a>
             {undoButton && <Btn onClick={undo}>Undo last grade</Btn>}
             {troubleCards.length > 0 && <Btn variant="primary" onClick={() => startRound(troubleCards.map((c) => c.id))}>Practise these {troubleCards.length} again</Btn>}
+            {moreNew.length > 0 && <Btn variant={troubleCards.length ? undefined : "primary"} onClick={() => startRound(moreNew.map((c) => c.id), true)}>Learn {moreNew.length} more new card{moreNew.length === 1 ? "" : "s"}</Btn>}
             {total > 0 && mode !== "due" && <Btn variant={troubleCards.length ? undefined : "primary"} onClick={() => startRound(pickQueue())}>Go again</Btn>}
             {total === 0 && mode !== "extra" && inScope.length > 0 && <a className="btn btn-primary" href={`#/practice/${scope}/extra`}>Practise anyway</a>}
           </div>
